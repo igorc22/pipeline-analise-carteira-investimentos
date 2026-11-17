@@ -1,0 +1,27 @@
+# Fluxo de carteira na rede do ecossistema. Não é servidor: roda uma tarefa e sai.
+#   docker compose run --rm --build carteira   -> hoje, confere se o container alcança o gateway
+# Antes: docker network create agentes-net (uma vez) e o gateway de pé (make up na pasta do litellm).
+services:
+  carteira:
+    build:
+      context: .
+      target: runtime
+    image: carteira-b3
+    # Lido na hora de subir: o .env nunca entra na imagem. Opcional enquanto não houver chave para ler.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Dentro da agentes-net o gateway atende pelo nome do serviço. Sobrescreve o localhost do .env,
+      # que só vale para rodar fora do Docker.
+      LITELLM_BASE_URL: http://litellm:4000
+    # Sem `ports`: nada escuta aqui dentro. LLM, A2A e MCP saem daqui para o gateway.
+    networks:
+      agentes-net:
+        aliases:
+          - carteira-b3
+
+# Criada uma vez, fora dos composes, porque vários projetos entram nela: docker network create agentes-net
+networks:
+  agentes-net:
+    external: true

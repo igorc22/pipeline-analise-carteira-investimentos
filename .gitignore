@@ -1,0 +1,30 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info/
+
+# Virtual environments
+.venv/
+.env
+
+# Testing & Linting
+.pytest_cache/
+.ruff_cache/
+
+# Configuração local do Claude Code. O resto de .claude/ é gerado e versionado.
+.claude/settings.local.json
+
+# Pastas que plugins de ferramenta gravam por padrão. Specs e planos vão em docs/.
+.claude/superpowers/
+.superpowers/
+docs/superpowers/
+
+# Carteiras reais: posição e preço médio são dado pessoal. Só o exemplo é versionado.
+carteiras/*
+!carteiras/exemplo.yaml
+
+# Registro local dos barramentos dos hooks
+.harness/
