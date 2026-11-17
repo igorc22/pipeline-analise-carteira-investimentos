@@ -1,0 +1,149 @@
+# Plano: fases da carteira
+
+Status: em andamento (aval do Igor em 2026-12-08; fase 2 feita no mesmo dia, as demais não começaram)
+Data: 2026-11-16 (revisto em 2026-11-19 e 2026-12-07)
+Spec de origem: `docs/specs/2026-11-16-carteira-diagnostico.md`
+
+Este plano é o mapa das fases. Cada fase ganha o próprio plano detalhado, com tarefas e testes, quando chegar a vez dela. As decisões que moldam o plano estão na spec e em `docs/decisoes/`.
+
+## O que já existe
+
+- O gateway responde em `http://localhost:4000` e, dentro da `agentes-net`, em `http://litellm:4000`. Ele tem os aliases `gemini-flash`, `gemini-pro`, `claude-sonnet` e `embedding`, o agente `pipeline-b3-mcp` e o servidor MCP B3 cadastrados. A chave virtual da carteira (`carteira_b3`) existe desde 2026-12-08, com os quatro aliases, o agente `pipeline-b3-mcp` e as tools `get_stock_quote`, `get_historical_prices` e `get_company_profile`.
+- O `pipeline-b3-mcp` expõe a skill `analisar_acao`: um ticker por mensagem, artefato `relatorio` com markdown e JSON. Em 19/11, uma análise da VALE3 pelo A2A levou 22 s e fez 9 chamadas de LLM, 14 de tool e 13 `list_tools`.
+- Pelo A2A, a sessão de custo do pipeline é o `x-litellm-trace-id` que o gateway manda, então a chamada A2A e todas as chamadas internas da análise caem no mesmo grupo de custo. Cada chamada leva também `x-litellm-tags` (o agente) e `x-litellm-spend-logs-metadata` (`ticker`, `loop`, `tentativa`). O padrão está em `fluxo_financeiro/shared/rastreio.py`, `shared/llm.py` e `shared/custo.py` daquele repositório.
+- O JSON do relatório (`RelatorioFinal`) tem `resumo`, `indicadores` (lista de textos no formato `Nome: valor`), `contexto`, `riscos`, `limitacoes` e `diagnostico`. Não traz preço, setor nem métrica de risco como campo estruturado.
+- O MCP B3 tem 11 tools na `main`, entre elas `get_stock_quote`, `get_historical_prices` e `get_company_profile` (`setor`, `subsetor`, pares e sugestão de ticker). Os campos vêm da Brapi, e o que cada ticker devolve ainda não foi conferido para os 12 da carteira de exemplo (ver a fase 2).
+- O cliente MCP do `pipeline-b3-mcp` abre uma sessão por chamada de tool, e o `call_tool` do SDK faz um `list_tools` por sessão. Isso explica a quantidade de `list_tools` de cada análise, e o gateway não é a causa.
+- O Postgres do gateway já nasce com o banco `agentes` e a extensão `vector`. Ele fica só na rede privada daquele compose, sem porta publicada.
+- Neste repositório: `pyproject.toml` com o grupo dev, o pacote `fluxo_carteira`, um `Dockerfile`, um `docker-compose.yml` na `agentes-net` com o apelido `carteira-b3` e um `.env.example`. O container hoje roda `python -m fluxo_carteira`, que só confere se o gateway responde em `/health/liveliness`. O repositório não tem commit.
+
+## Por onde cada coisa passa
+
+| O que a carteira precisa | Caminho | Estado |
+| :--- | :--- | :--- |
+| Texto de LLM | gateway, `/v1/chat/completions`, alias `gemini-flash`, `gemini-pro` ou `claude-sonnet` | alias existe, chave virtual criada |
+| Embeddings da memória longa | gateway, alias `embedding` | alias existe |
+| Análise de uma ação | gateway, A2A em `/a2a/pipeline-b3-mcp` | agente cadastrado e validado, chave virtual criada |
+| Cotação, histórico e setor das posições | gateway, MCP em `/mcp/`, tools `b3_finance-*` | servidor cadastrado com as 11 tools, a chave enxerga 3 |
+| Tools da própria carteira | o mesmo MCP B3, pelo gateway | não existem, ver a seção abaixo |
+
+## Fases
+
+### Fase 0: dois experimentos no gateway
+
+Sem código na carteira, com curl, um script curto e o agente que já existe. O resultado muda a configuração do gateway e a fase 3, então vem antes.
+
+- Limite de requisições. O mapa de modelos do LiteLLM registra `rpm: 15` para o `gemini-3.5-flash-lite`, mas a análise de 19/11 fez cerca de 24 chamadas por minuto sem nenhum retry (`attempted_retries: 0`). O teste roda 3 análises ao mesmo tempo pelo A2A e procura 429, retries e fallbacks nas linhas do spend log. Vale conferir também o limite da chave no Google AI Studio.
+- Trace do LangSmith através do gateway. Um script abre um run com `@traceable`, chama `/a2a/pipeline-b3-mcp` com o header `langsmith-trace` desse run e confere no LangSmith se a execução do pipeline aparece como filha. O servidor do pipeline já lê `langsmith-trace` e `baggage`. Falta saber se o gateway repassa esses headers. Se não repassar, o vínculo fica só pelo `x-litellm-trace-id`, que já funciona para o custo.
+
+Decisão que sai daqui, de configuração do Igor no gateway: hoje o fallback de `gemini-flash` vai para o `claude-sonnet`, e um pico de 429 mandaria o excedente para o modelo mais caro sem erro visível. As opções são trocar o destino por um modelo barato (outro Gemini leve ou o Haiku) ou pôr dois deployments sob o mesmo alias, cada um com o seu `rpm`, para o gateway repartir as chamadas antes do 429.
+
+- Tempo por análise sob carga. As 3 análises simultâneas também medem a duração de cada uma no spend log do gateway e no LangSmith, para validar o timeout inicial de 120 segundos por ativo (`docs/decisoes/2026-12-07-timeout-por-ativo-inicial.md`). Se os dados mostrarem que não basta, ou que sobra muito, o valor muda.
+
+Pronto quando os resultados estiverem anotados neste plano.
+
+### Fase 1: a carteira fala com o gateway
+
+- Chave virtual da carteira no gateway, com acesso aos aliases de modelo, ao agente `pipeline-b3-mcp` e às tools de leitura do MCP B3. É cadastro do Igor na UI.
+- Cliente de LLM compatível com OpenAI, copiado de `shared/llm.py` do `pipeline-b3-mcp`: aponta para `LITELLM_BASE_URL`, usa `max_retries=0` e manda sessão, tag e metadata por hook do httpx.
+- Rastreio copiado de `shared/rastreio.py`, com a sessão da execução da carteira e o id da carteira na metadata.
+- Cliente MCP pelo gateway, adaptado de `mcp_b3/cliente.py`, com o prefixo `b3_finance-` e os avisos de fonte parcial preservados. Não copiar o desenho de uma sessão por chamada: a carteira lê cotação e perfil de 12 a 15 ativos, e reaproveitar uma sessão por execução evita um `list_tools` a cada chamada.
+- Cliente A2A com o `a2a-sdk` na versão do servidor, apontado para `LITELLM_BASE_URL/a2a/pipeline-b3-mcp`. Ele manda um ticker, acompanha a tarefa e devolve o markdown e, se vier, o JSON. Recusa do agente, falha e timeout viram resultado tipado. Ele propaga o trace conforme o resultado da fase 0. Confere também se o cancelamento do A2A chega ao agente pelo gateway, porque estourar o timeout no cliente pode não parar o trabalho nem o gasto.
+- Um script grava o `setor` e o `subsetor` dos 12 tickers da carteira de exemplo num fixture, e um teste de contrato confere que nenhum vem vazio (`docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`).
+
+Pronto quando os testes cobrem sucesso, recusa, falha e timeout com um servidor falso no loopback, e `docker compose run --rm carteira` analisa `VALE3` pelo gateway, com o gasto aparecendo na chave virtual da carteira.
+
+### Fase 2: posições e as duas primeiras regras
+
+Modelos Pydantic para posição (ticker, quantidade, preço médio), carteira e perfil do investidor, e um leitor de `carteiras/*.yaml` com validação de ticker no formato da B3.
+
+A carteira de exemplo (`carteiras/exemplo.yaml`, o único arquivo de carteira que o `.gitignore` deixa passar) tem 12 ações de empresas de setores diferentes, com pesos parecidos: ITUB4 (bancos), VALE3 (mineração), PETR4 (petróleo), WEGE3 (bens de capital), ABEV3 (bebidas), EGIE3 (energia elétrica), SBSP3 (saneamento), RADL3 (farmácias), VIVT3 (telecom), SUZB3 (papel e celulose), B3SA3 (bolsa) e TOTS3 (tecnologia). As ações foram escolhidas por atividade e liquidez, para servir de fixture, e o arquivo diz isso. Os setores acima são o que se espera, e não o que o MCP devolve. Pares no mesmo `setor` são esperados (dois bancos, duas empresas de utilidade pública), e a regra 2 agrupa pelo campo `setor`, como decidido em `docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`. PETR4 e SBSP3 também servem para testar uma restrição futura do tipo "sem estatais".
+
+- Regra 1, peso por ativo: valor de mercado da posição (quantidade vezes `get_stock_quote`) dividido pelo valor total, comparado com o limite por ativo do perfil.
+- Regra 2, peso por setor: a mesma conta agrupada pelo setor de `get_company_profile`, comparada com o limite por setor do perfil.
+
+As duas são funções puras que recebem cotações e setores como entrada, testadas sem rede. O relatório mostra a distância até o limite declarado e não diz o que comprar ou vender. Posição sem cotação vira aviso e fica fora da soma, com `None` no peso.
+
+Pronto quando `uv run pytest -q` cobre o leitor e as duas regras com a carteira de exemplo e com a variante concentrada, sem abrir socket.
+
+Feito em 2026-12-08: `src/fluxo_carteira/modelos.py`, `leitor.py` e `pesos.py`, `carteiras/exemplo.yaml` e os testes `tests/test_leitor.py` e `tests/test_pesos.py`, que cobrem os critérios 1 a 4 da spec. O formato do ticker aceita letra ou dígito nas quatro primeiras posições (B3SA3 é válido). As cotações e os setores dos testes são inventados.
+
+### Fase 3: o grafo, com a análise por ativo
+
+Grafo LangGraph com estado tipado: posições, cotações e setores, pesos, análise de cada ação e relatório. As análises rodam numa janela deslizante de no máximo N ao mesmo tempo (`CARTEIRA_ANALISES_SIMULTANEAS`). A primeira opção é o `max_concurrency` do `config` da execução, a conferir na documentação do LangGraph antes do plano detalhado. Com análises de uns 25 s, 15 ativos levam cerca de 2 minutos com N igual a 3. Cada ativo tem timeout próprio, começando em 120 segundos (`CARTEIRA_TIMEOUT_ATIVO_S`), e um ativo que falha vira aviso com ticker e causa. O cache do gateway já atende chamadas repetidas dentro de 1 hora, então repetir a carteira logo em seguida custa menos.
+
+O relatório desta fase mostra a tabela de posições com os pesos por ativo e por setor e, por ação, o `resumo`, os `riscos`, as `limitacoes` e o `diagnostico` do Investigator quando ele rodou, sob o rótulo `[Diagnóstico da Carteira]` e com o aviso fixo de que o texto não é recomendação. O relatório do pipeline entra no prompt dentro de `<conteudo_externo>`, porque traz trecho de notícia e de página web.
+
+Pronto quando o grafo roda de ponta a ponta nos testes com gateway falso, e uma execução real da carteira de exemplo sai por uma CLI dentro do container, com o custo da carteira e o de cada análise agrupados no gateway.
+
+### Fase 4: análise no nível da carteira (depende do estudo)
+
+O conteúdo desta fase sai do estudo do Igor. A concentração por ativo e por setor já entrou na fase 2. Ficam como roteiro de leitura, sem compromisso de implementar nenhum:
+
+- índice de Herfindahl e peso das cinco maiores posições
+- correlação entre os ativos e o quanto a carteira diversifica de fato
+- risco da carteira: volatilidade, VaR, drawdown e beta contra o IBOV, que não são a média dos números de cada ação
+- quanto cada posição contribui para o risco total
+- retorno da carteira contra CDI e IBOV
+- distância entre a alocação atual e uma alocação-alvo declarada pelo investidor
+
+Uma restrição já vale para qualquer escolha: o cálculo fica em função pura testada e o LLM redige em cima do número pronto. A outra é regulatória: o bloco de alocação mostra a distância para o alvo que o investidor declarou e não diz o que comprar ou vender.
+
+O histórico de preços para correlação e VaR vem de `get_historical_prices` do MCP B3, pelo gateway.
+
+### Fase 5: memória (depende do estudo)
+
+O Igor vai levantar frameworks antes de qualquer decisão, então esta fase não tem desenho técnico ainda. Fica o que já está assumido e um roteiro para o estudo.
+
+O desenho original separa três camadas, com papéis diferentes:
+
+- Curta: o contexto da conversa em andamento. Serve para o investidor perguntar sobre o diagnóstico que acabou de sair sem pagar as análises de novo. O LangGraph resolve isso com um checkpointer por `thread_id`.
+- Factual: perfil de risco, horizonte, restrições, lista de acompanhamento, limites de concentração e alocação-alvo. É dado estruturado, e as restrições são checadas em código contra as posições.
+- Longa: histórico de diagnósticos, teses e decisões, com busca por semelhança.
+
+Para estudar: Mem0, Letta e LangMem (os três do desenho original), o store do próprio LangGraph e as opções de checkpointer. Perguntas que o estudo precisa responder para cada um:
+
+- Ele funciona atrás do gateway? Os modelos de LLM e de embedding têm de sair pelos aliases, e alguns frameworks trazem o cliente do provedor embutido, sem opção de trocar a URL base.
+- Onde ele guarda o estado, e aceita o Postgres do gateway num schema próprio?
+- Dá para impedir que texto de fonte externa entre na memória?
+- Ele cobre as três camadas ou só uma, e o que sobra para escrever à mão?
+
+Restrições que valem seja qual for a escolha:
+
+- Texto de notícia e de página web não entra na memória longa, para ela não carregar instrução plantada em conteúdo externo. Entram o que o investidor declarou e os números que o código calculou.
+- A memória longa fica separada da coleção `cvm_docs` do RAG.
+- Nada vai para o `/memory` do proxy.
+- Embeddings saem pelo alias `embedding`. Se o armazenamento for pgvector, há uma conta a fazer: o `gemini-embedding-001` devolve 3072 dimensões por padrão, e o índice HNSW do pgvector aceita até 2000 no tipo `vector`. Confiro os dois números na documentação antes de criar a tabela.
+- Se a escolha pedir banco, as mudanças no repositório do gateway (serviço na `agentes-net`, usuário só do banco `agentes`, schema) são do Igor.
+
+O estudo tem spec e plano (`docs/specs/2026-12-08-estudo-de-memoria.md`). O alvo de aceite desta fase vai para uma spec da memória do produto, quando o estudo terminar.
+
+### Fase 6: evals e outras entradas
+
+Fixtures de carteiras gravadas e métricas com LLM-juiz, como no pipeline: fidelidade do relatório aos números calculados e ausência de linguagem de recomendação. Formato de cada caso do eval: a carteira de entrada, o resultado esperado (pesos, avisos e grupos), os avisos obrigatórios, os avisos proibidos (por exemplo, qualquer construção de recomendação) e, quando o texto tiver nível de confiança, a faixa aceitável. O relatório do eval conta quantas vezes o código corrigiu a saída do modelo (peso recalculado, aviso acrescentado, trecho de recomendação removido), porque essa é a medida de que o guardrail determinístico está trabalhando. Um caso é gravado a partir de uma execução real e depois revisado à mão. Teste com gateway falso valida a lógica do código, e não o comportamento do modelo, então o eval real continua manual (`docs/decisoes/2026-12-07-sem-eval-no-merge.md`).
+
+A interface além da CLI (dashboard, servidor A2A da própria carteira) fica para decidir aqui.
+
+## Tools da carteira no MCP B3
+
+As fases 1 a 4 não precisam de tool própria. Peso, concentração e o resto da análise são cálculo determinístico no grafo, e uma tool só se justifica quando o modelo decide chamá-la. Nessas fases a carteira só lê o MCP B3 pelo gateway: `get_stock_quote`, `get_historical_prices` e `get_company_profile`.
+
+A primeira necessidade de tool própria aparece quando a carteira ficar conversacional, na fase 5. Candidatas:
+
+- consultar o perfil e as restrições do investidor
+- buscar no histórico de diagnósticos e teses (`investor_memory`)
+- registrar uma tese ou decisão que o investidor declarou
+- consultar as métricas já calculadas de uma carteira, depois do estudo da fase 4
+
+O Igor prefere um servidor MCP só, então elas entrariam no MCP B3. O servidor hoje só lê dados públicos, sem banco e sem autenticação, e por isso há dois pontos a conferir antes de escrever a primeira tool:
+
+- Granularidade da chave virtual. Se o gateway libera MCP por servidor e não por tool, a chave do pipeline passaria a enxergar também as tools de memória e de perfil da carteira. Preciso confirmar na documentação do LiteLLM se dá para liberar tool a tool.
+- Dado pessoal e escrita. Perfil, restrições e teses são dados pessoais, e as tools de registro gravam. O MCP B3 passaria a precisar de conexão com o Postgres, de usuário próprio e de autenticação no HTTP, que hoje ele não tem (pendência já listada no repositório dele).
+
+Se um dos dois pesar demais, a saída é um segundo servidor só para o que tem estado e dado pessoal, no desenho do MCP B3, com porta e apelido próprios na `agentes-net`. A decisão fica para a fase 5.
+
+## Em aberto
+
+1. Memória e checkpointer: o estudo de frameworks (`docs/planos/2026-12-08-estudo-de-memoria.md`). Bloqueia a fase 5 e as eventuais mudanças no repositório do gateway. Até lá o grafo roda sem checkpointer persistente, o que não atrapalha as fases 1 a 4.
+2. Onde moram as tools de memória: no MCP B3 ou num segundo servidor (seção acima), depois de conferir a permissão por tool no gateway e de saber qual framework de memória foi escolhido, porque alguns trazem as próprias tools.
+3. O valor de N da janela deslizante, que depende da fase 0. A origem das posições (YAML à mão), os vários investidores sem login, o modelo `gemini-flash` com fallback no gateway, o timeout por ativo e o campo do setor já estão decididos.
