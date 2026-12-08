@@ -1,0 +1,9 @@
+#!/bin/sh
+# Portão do merge: só sensores determinísticos. Eval com LLM fica fora, de propósito.
+registrar() { uv run python scripts/barramentos.py registrar pre-merge-commit "$1"; }
+uv run ruff check src tests scripts || { registrar ruff; exit 1; }
+uv run pytest -q || { registrar pytest; exit 1; }
+if git diff --cached --name-only | grep -Eq '(prompts|grafo|\.agents/)'; then
+    echo "aviso: este merge mexe em comportamento do agente (prompt, grafo ou skill)."
+    echo "O eval com LLM não roda aqui. Rode o eval manual, se já existir, antes de seguir."
+fi
