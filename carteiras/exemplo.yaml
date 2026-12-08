@@ -1,0 +1,19 @@
+# Carteira fictícia, usada como fixture. As 12 ações foram escolhidas por atividade e liquidez,
+# e as quantidades e os preços médios são inventados. Não é carteira real nem sugestão.
+investidor_id: exemplo
+perfil:
+  limite_ativo_pct: 15.0
+  limite_setor_pct: 30.0
+posicoes:
+  - {ticker: ITUB4, quantidade: 300, preco_medio: 32.50}
+  - {ticker: VALE3, quantidade: 150, preco_medio: 61.00}
+  - {ticker: PETR4, quantidade: 300, preco_medio: 35.20}
+  - {ticker: WEGE3, quantidade: 250, preco_medio: 38.40}
+  - {ticker: ABEV3, quantidade: 700, preco_medio: 12.80}
+  - {ticker: EGIE3, quantidade: 280, preco_medio: 34.10}
+  - {ticker: SBSP3, quantidade: 70, preco_medio: 118.00}
+  - {ticker: RADL3, quantidade: 500, preco_medio: 22.30}
+  - {ticker: VIVT3, quantidade: 250, preco_medio: 40.70}
+  - {ticker: SUZB3, quantidade: 200, preco_medio: 52.00}
+  - {ticker: B3SA3, quantidade: 900, preco_medio: 10.60}
+  - {ticker: TOTS3, quantidade: 300, preco_medio: 29.00}
