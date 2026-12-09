@@ -15,6 +15,13 @@ MARCA = "<!-- Gerado por scripts/gerar_harness.py a partir de .agents/. Não edi
 FERRAMENTAS_CLAUDE = {
     "revisor-regulatorio": "Read, Grep, Glob, Bash",
     "curador-memoria": "Read, Grep, Glob, Bash",
+    "implementador": "Read, Grep, Glob, Bash, Edit, Write",
+}
+
+# Modelo por papel, também só do Claude Code. Quem planeja e revisa usa o modelo da sessão; o implementador
+# recebe uma fatia já detalhada e roda num modelo mais barato (docs/decisoes/2026-12-08-modelo-por-papel.md).
+MODELOS_CLAUDE = {
+    "implementador": "haiku",
 }
 
 
@@ -45,6 +52,8 @@ def gerar(raiz: Path = RAIZ) -> dict[Path, str]:
         cabecalho = f"---\nname: {nome}\ndescription: {campos['description']}\n"
         if nome in FERRAMENTAS_CLAUDE:
             cabecalho += f"tools: {FERRAMENTAS_CLAUDE[nome]}\n"
+        if nome in MODELOS_CLAUDE:
+            cabecalho += f"model: {MODELOS_CLAUDE[nome]}\n"
         destino = Path(".claude") / "agents" / fonte.name
         saida[destino] = f"{cabecalho}---\n{MARCA}\n\n{corpo}"
     return saida
