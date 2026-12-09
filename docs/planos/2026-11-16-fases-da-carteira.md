@@ -53,6 +53,23 @@ Pronto quando os resultados estiverem anotados neste plano.
 
 Pronto quando os testes cobrem sucesso, recusa, falha e timeout com um servidor falso no loopback, e `docker compose run --rm carteira` analisa `VALE3` pelo gateway, com o gasto aparecendo na chave virtual da carteira.
 
+#### Fase 1, fatia 2: cliente MCP
+
+Escrita no nível do `implementador`. Feita pelo agente principal, por ora.
+
+Arquivos: `src/fluxo_carteira/mcp_b3.py`, `tests/test_mcp_b3.py` e `tests/servidor_mcp_falso.py` (servidor FastMCP no loopback, em thread, que guarda os cabeçalhos e os ids de sessão que viu). Dependência: `mcp>=1.30,<2`. Código a adaptar: `fluxo_financeiro/mcp_b3/cliente.py` do `pipeline-b3-mcp`, sem a ponte síncrona.
+
+Interface: `ErroMCP(Exception)` com `mensagem`, `retryable`, `ticker_nao_encontrado` e `ferramenta`. `RespostaMCP(dados, avisos)`, com `avisos` como lista de frases. `ClienteMCP(url, chave, prefixo, timeout_s)` com `async with cliente.sessao() as sessao` e `await sessao.chamar("get_stock_quote", {"ticker": "VALE3"})`. `cliente_do_ambiente()` lê `LITELLM_BASE_URL` (mais `/mcp/`), `LITELLM_API_KEY` e `CARTEIRA_MCP_TIMEOUT_S` (padrão 30), com o prefixo `b3_finance-`.
+
+Regras, cada uma com um teste:
+1. Uma sessão por `async with`: `initialize` uma vez, e várias chamadas reaproveitam. O servidor falso vê um só id de sessão para três chamadas.
+2. A chave vai em `Authorization: Bearer` e, sem chave, o cabeçalho não existe. Os cabeçalhos de `cabecalhos_de_rastreio()` são lidos ao abrir a sessão.
+3. A resposta usa `structuredContent`. Texto único vira JSON ou fica como texto, vários textos viram lista, e `{"result": [...]}` é desembrulhado.
+4. O envelope `{"dados": ..., "avisos": [...]}` (o de `get_company_profile`, conferido no commit `68bf314` do MCP B3) devolve `dados` limpo e cada aviso como "Fonte parcial: <fonte> (<causa>[, <detalhe>])."
+5. Resultado com `isError` e erro JSON-RPC viram `ErroMCP`. A frase perde o prefixo "Error executing tool ...: ", `retryable` vale verdadeiro quando o texto traz "Vale tentar de novo" e `ticker_nao_encontrado` quando traz "não encontrado" e "icker".
+6. Estourar `timeout_s` numa chamada levanta `TimeoutError`.
+7. Conexão recusada sobe como o erro do `httpx`, e não como `ExceptionGroup` do anyio.
+
 ### Fase 2: posições e as duas primeiras regras
 
 Modelos Pydantic para posição (ticker, quantidade, preço médio), carteira e perfil do investidor, e um leitor de `carteiras/*.yaml` com validação de ticker no formato da B3.
