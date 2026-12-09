@@ -77,3 +77,17 @@ def cabecalhos_de_rastreio() -> dict[str, str]:
             metadados, sort_keys=True, separators=(",", ":"), ensure_ascii=True
         )
     return cabecalhos
+
+
+def cabecalhos_langsmith() -> dict[str, str]:
+    """`langsmith-trace` e `baggage` da execução do LangSmith em curso, para o trace atravessar o gateway.
+
+    Fora de uma execução, ou com o LangSmith desligado, não há nada a propagar.
+    """
+    try:
+        from langsmith.run_helpers import get_current_run_tree
+
+        execucao = get_current_run_tree()
+        return dict(execucao.to_headers()) if execucao is not None else {}
+    except (ImportError, AttributeError, ValueError):
+        return {}

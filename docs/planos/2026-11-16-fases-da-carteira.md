@@ -70,6 +70,25 @@ Regras, cada uma com um teste:
 6. Estourar `timeout_s` numa chamada levanta `TimeoutError`.
 7. Conexão recusada sobe como o erro do `httpx`, e não como `ExceptionGroup` do anyio.
 
+#### Fase 1, fatia 3: cliente A2A
+
+Escrita no nível do `implementador`. Feita pelo agente principal, por ora.
+
+Arquivos: `src/fluxo_carteira/a2a_b3.py`, `tests/test_a2a_b3.py` e `tests/servidor_a2a_falso.py` (servidor com o próprio `a2a-sdk` no loopback, que responde conforme o texto recebido e guarda os cabeçalhos). Dependência: `a2a-sdk==1.3.0`, a versão do servidor. Uma função nova em `src/fluxo_carteira/rastreio.py`: `cabecalhos_langsmith()`.
+
+Conferido em 2026-12-08, pelo gateway real e sem gasto (a recusa de dois tickers não chama modelo): o agente responde por `POST /a2a/pipeline-b3-mcp` em JSON-RPC do protocolo 1.0, e dois tickers voltam como tarefa em `TASK_STATE_REJECTED` com a frase "Envie um ticker por mensagem: encontrei VALE3, PETR4." O cartão do gateway traz `url` com `localhost:4000`, então o cliente não lê o cartão: monta um com `minimal_agent_card` apontado para `LITELLM_BASE_URL/a2a/<agente>`, para funcionar dentro e fora do Docker. O agente do vizinho não suporta cancelamento (`cancel` levanta `UnsupportedOperationError`, conferido em `servidor_a2a/executor.py`), então estourar o tempo no cliente não para o trabalho nem o gasto dele.
+
+Interface: `ResultadoAnalise(ticker, estado, markdown, relatorio, mensagem)`, com `estado` em `concluida`, `recusada`, `falhou`, `tempo_esgotado`, `erro_de_comunicacao` e `resposta_invalida`. `ClienteA2A(url_base, agente, chave, timeout_s)` usado com `async with`, e `await cliente.analisar("VALE3") -> ResultadoAnalise`, que não levanta exceção por falha de análise. `cliente_a2a_do_ambiente()` lê `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `CARTEIRA_AGENTE_A2A` (padrão `pipeline-b3-mcp`) e `CARTEIRA_TIMEOUT_ATIVO_S` (padrão 120).
+
+Regras, cada uma com um teste:
+1. Sucesso: tarefa concluída com o artefato `relatorio` devolve `markdown` (parte de texto) e `relatorio` (o campo `relatorio` da parte de dados), sem `mensagem`.
+2. Sem a parte JSON (o consolidador do pipeline falhou), `concluida` com `relatorio` vazio e o markdown.
+3. Recusa vira `recusada` com a frase do agente. Falha vira `falhou` com a frase. Tarefa concluída sem artefato, ou em estado que o cliente não trata, vira `resposta_invalida`.
+4. Estourar `timeout_s` vira `tempo_esgotado`, sem exceção, com o tempo na mensagem.
+5. Gateway fora do ar ou resposta HTTP de erro vira `erro_de_comunicacao`, com só o tipo do erro na mensagem, porque a mensagem de rede pode trazer a URL.
+6. A chave vai como `Bearer` e os cabeçalhos de `cabecalhos_de_rastreio()` entram em cada requisição.
+7. Dentro de uma execução do LangSmith, `langsmith-trace` e `baggage` seguem na requisição. Fora dela, não.
+
 ### Fase 2: posições e as duas primeiras regras
 
 Modelos Pydantic para posição (ticker, quantidade, preço médio), carteira e perfil do investidor, e um leitor de `carteiras/*.yaml` com validação de ticker no formato da B3.
