@@ -13,7 +13,7 @@ Por execução, anote:
 
 - Rodadas de correção até a tarefa passar nos testes.
 - Barramentos dos hooks por regra (`uv run python scripts/barramentos.py resumo`).
-- Tokens e tempo da sessão.
+- Tokens e tempo da sessão, separados por papel (planejar, implementar, revisar) e com o modelo de cada um.
 - Falhas que o harness pegou e que a execução sem harness deixou passar.
 
 ## Regras para o número valer
