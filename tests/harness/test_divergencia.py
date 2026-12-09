@@ -18,3 +18,18 @@ def test_agente_restrito_no_claude_tem_ferramentas(raiz, gerar_harness):
     for relativo, conteudo in gerados.items():
         if relativo.parts[:2] == (".claude", "agents"):
             assert "\ntools: " in conteudo, f"{relativo} sem restrição de ferramentas"
+
+
+def test_so_o_implementador_pode_editar_arquivos(raiz, gerar_harness):
+    # Revisor e curador só leem e propõem. Quem escreve é o implementador, e só ele.
+    for relativo, conteudo in gerar_harness.gerar(raiz).items():
+        if relativo.parts[:2] != (".claude", "agents"):
+            continue
+        ferramentas = next(l for l in conteudo.split("\n") if l.startswith("tools: "))
+        pode_editar = "Edit" in ferramentas or "Write" in ferramentas
+        assert pode_editar == (relativo.stem == "implementador"), relativo
+
+
+def test_implementador_roda_em_modelo_mais_barato(raiz, gerar_harness):
+    conteudo = gerar_harness.gerar(raiz)[gerar_harness.Path(".claude/agents/implementador.md")]
+    assert "\nmodel: haiku\n" in conteudo
