@@ -1,0 +1,54 @@
+{
+  "gerado_em": "2026-12-08",
+  "origem": "get_company_profile do MCP B3, pelo gateway",
+  "setores": {
+    "ABEV3": {
+      "setor": "Consumo Não Cíclico",
+      "subsetor": "Cervejas e Refrigerantes"
+    },
+    "B3SA3": {
+      "setor": "Serviços Financeiros",
+      "subsetor": "Dados Financeiros e Bolsas de Valores"
+    },
+    "EGIE3": {
+      "setor": "Energia",
+      "subsetor": "Energia Elétrica"
+    },
+    "ITUB4": {
+      "setor": "Serviços Financeiros",
+      "subsetor": "Bancos Diversificados"
+    },
+    "PETR4": {
+      "setor": "Energia",
+      "subsetor": "Petróleo e Gás Integrado"
+    },
+    "RADL3": {
+      "setor": "Consumo Não Cíclico",
+      "subsetor": "Medicamentos e Outros Produtos"
+    },
+    "SBSP3": {
+      "setor": "Saneamento",
+      "subsetor": "Água e Saneamento"
+    },
+    "SUZB3": {
+      "setor": "Materiais Básicos",
+      "subsetor": "Papel e Celulose"
+    },
+    "TOTS3": {
+      "setor": "Tecnologia",
+      "subsetor": "Programas e Serviços"
+    },
+    "VALE3": {
+      "setor": "Materiais Básicos",
+      "subsetor": "Mineração de Minerais Metálicos"
+    },
+    "VIVT3": {
+      "setor": "Telecomunicações",
+      "subsetor": "Telecomunicações"
+    },
+    "WEGE3": {
+      "setor": "Bens Industriais",
+      "subsetor": "Máquinas e Equipamentos"
+    }
+  }
+}

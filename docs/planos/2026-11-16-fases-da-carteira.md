@@ -89,11 +89,28 @@ Regras, cada uma com um teste:
 6. A chave vai como `Bearer` e os cabeçalhos de `cabecalhos_de_rastreio()` entram em cada requisição.
 7. Dentro de uma execução do LangSmith, `langsmith-trace` e `baggage` seguem na requisição. Fora dela, não.
 
+#### Fase 1, fatia 4: setor dos ativos e fixture
+
+Escrita no nível do `implementador`. Feita pelo agente principal, por ora.
+
+Arquivos: `src/fluxo_carteira/setores.py` (busca, que o grafo da fase 3 reaproveita), `scripts/gravar_setores.py` (grava o fixture), `tests/fixtures/setores_exemplo.json` (gerado pelo script), `tests/test_setores.py` e `tests/test_setores_fixture.py`. Nenhuma dependência nova.
+
+Conferido em 2026-12-08, no commit `68bf314` do MCP B3: `get_company_profile` devolve `{"dados": {..., "setor", "subsetor"}, "avisos": [...]}`, com `setor` e `subsetor` da B3 em português e `None` quando a Brapi não trouxe. Chamar essa tool pelo gateway não gasta chamada de LLM, mas usa a Brapi.
+
+Interface: `SetorDoAtivo(ticker, setor, subsetor, avisos)`. `await buscar_setores(sessao, tickers) -> dict[str, SetorDoAtivo]`, em sequência numa sessão MCP só. `fixture_de(setores, gerado_em) -> dict` monta o JSON do fixture e levanta `ValueError` listando os tickers sem setor ou sem subsetor.
+
+Regras, cada uma com um teste:
+1. `buscar_setores` lê `setor` e `subsetor` de `dados`, e texto vazio vira `None`.
+2. Os avisos de fonte parcial da resposta vão para `avisos` do ativo.
+3. Ticker que o MCP recusa (`ErroMCP`) ou que estoura o tempo não derruba a busca: o ativo vem com `setor` `None` e um aviso com o ticker e a causa.
+4. `fixture_de` recusa a busca com algum ativo sem setor ou subsetor, e o script não grava arquivo nesse caso.
+5. O fixture gravado tem os 12 tickers de `carteiras/exemplo.yaml`, cada um com `setor` e `subsetor` não vazios (teste de contrato da decisão `docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`).
+
 ### Fase 2: posições e as duas primeiras regras
 
 Modelos Pydantic para posição (ticker, quantidade, preço médio), carteira e perfil do investidor, e um leitor de `carteiras/*.yaml` com validação de ticker no formato da B3.
 
-A carteira de exemplo (`carteiras/exemplo.yaml`, o único arquivo de carteira que o `.gitignore` deixa passar) tem 12 ações de empresas de setores diferentes, com pesos parecidos: ITUB4 (bancos), VALE3 (mineração), PETR4 (petróleo), WEGE3 (bens de capital), ABEV3 (bebidas), EGIE3 (energia elétrica), SBSP3 (saneamento), RADL3 (farmácias), VIVT3 (telecom), SUZB3 (papel e celulose), B3SA3 (bolsa) e TOTS3 (tecnologia). As ações foram escolhidas por atividade e liquidez, para servir de fixture, e o arquivo diz isso. Os setores acima são o que se espera, e não o que o MCP devolve. Pares no mesmo `setor` são esperados (dois bancos, duas empresas de utilidade pública), e a regra 2 agrupa pelo campo `setor`, como decidido em `docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`. PETR4 e SBSP3 também servem para testar uma restrição futura do tipo "sem estatais".
+A carteira de exemplo (`carteiras/exemplo.yaml`, o único arquivo de carteira que o `.gitignore` deixa passar) tem 12 ações de empresas de setores diferentes, com pesos parecidos: ITUB4 (bancos), VALE3 (mineração), PETR4 (petróleo), WEGE3 (bens de capital), ABEV3 (bebidas), EGIE3 (energia elétrica), SBSP3 (saneamento), RADL3 (farmácias), VIVT3 (telecom), SUZB3 (papel e celulose), B3SA3 (bolsa) e TOTS3 (tecnologia). As ações foram escolhidas por atividade e liquidez, para servir de fixture, e o arquivo diz isso. Os setores entre parênteses acima são o que se esperava. O que o MCP devolveu em 2026-12-08 está em `tests/fixtures/setores_exemplo.json`: oito setores, com quatro pares (Energia, Serviços Financeiros, Materiais Básicos e Consumo Não Cíclico). A regra 2 agrupa pelo campo `setor`, como decidido em `docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`. PETR4 e SBSP3 também servem para testar uma restrição futura do tipo "sem estatais".
 
 - Regra 1, peso por ativo: valor de mercado da posição (quantidade vezes `get_stock_quote`) dividido pelo valor total, comparado com o limite por ativo do perfil.
 - Regra 2, peso por setor: a mesma conta agrupada pelo setor de `get_company_profile`, comparada com o limite por setor do perfil.

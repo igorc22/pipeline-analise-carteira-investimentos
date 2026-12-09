@@ -44,7 +44,7 @@ Cada critério fica como pendente até existir o teste que o cobre. Quando o tes
 
 1. O leitor de `carteiras/*.yaml` devolve as posições da carteira de exemplo (12 ações) e recusa, citando o ticker, o ticker fora do formato da B3, o ticker repetido e a quantidade que não seja positiva.
 2. O peso por ativo da carteira de exemplo soma 100%, com tolerância de arredondamento, e nenhuma posição passa de 15%. A variante concentrada dos testes passa de 15%.
-3. O peso por setor agrupa pelo setor de `get_company_profile`. A carteira de exemplo não passa de 30% em nenhum setor, mesmo que dois papéis caiam no mesmo setor (dois de 12 ficam perto de 16,7%), e a variante concentrada passa.
+3. O peso por setor agrupa pelo setor de `get_company_profile`. A carteira de exemplo não passa de 30% em nenhum setor, mesmo com quatro pares de papéis no mesmo setor (cada par fica perto de 16,7%, entre 16,4% e 17,9% com as cotações dos testes), e a variante concentrada passa.
 4. Posição sem cotação aparece como aviso, com peso `None` e fora da soma. Ativo sem setor aparece no grupo "sem setor informado", como aviso e sem comparação com limite.
 5. Pendente: O relatório traz o rótulo `[Diagnóstico da Carteira]`, o aviso fixo de que o texto não é recomendação e a distância até cada limite declarado.
 6. Pendente: O relatório não contém construção de recomendação (compra, venda, preço-alvo, carteira sugerida).
