@@ -9,6 +9,8 @@ description = "Fluxo de análise de carteira (B3): orquestrador que consome o MC
 requires-python = ">=3.12"
 # As dependências de execução entram na fase que precisa delas (ver o plano inicial).
 dependencies = [
+    "httpx>=0.29.0",
+    "langchain-openai>=1.8.8",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
 ]

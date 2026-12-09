@@ -41,8 +41,3 @@ Ter, versionado e visível no repositório, o conjunto de contexto, skills, agen
 12. Todo critério de aceite de uma spec fora do rascunho é citado por pelo menos um teste, no formato `# cobre: <spec> CA<n>`.
 13. O `AGENTS.md` traz a seção de como trabalhar com o Igor e a regra de precedência entre documentos.
 14. Pendente: as medições do registro de eficiência, rodadas depois que as tarefas fixas existirem no plano das fases (fase 2), com o resultado preenchido na tabela.
-
-## Perguntas em aberto
-
-1. A periodicidade das medições. Fica para quando as tarefas fixas rodarem pela primeira vez.
-2. Se o harness e os documentos podem ficar públicos como estão. Nada fica público antes de um push, que só acontece quando o Igor pedir.
