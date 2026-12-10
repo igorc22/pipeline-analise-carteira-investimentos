@@ -16,6 +16,7 @@ Repositórios no GitHub (conferidos em 2026-12-08 com `gh repo list igorc22`): `
 - Os agentes A2A permitidos para cadastro pela interface são `pipeline-b3` e `pipeline-b3-mcp`. Conferido em 2026-12-07, mesmo commit, em `user_url_allowed_hosts`.
 - O cartão do agente que o gateway publica (`/a2a/pipeline-b3-mcp/.well-known/agent-card.json`) traz `localhost:4000` na URL, então um cliente dentro do Docker não deve segui-lo. Conferido em 2026-12-08, pelo gateway, commit `2d0b8c8`.
 - Numa análise A2A, o `x-litellm-session-id` de quem chama chega às chamadas internas do agente e agrupa o custo, mas essas chamadas são cobradas na chave do próprio agente (`pipeline_inteligencia_b3`), e só o envio da mensagem cai na chave do chamador. Um limite de orçamento na chave do chamador não limita o gasto das análises. Conferido em 2026-12-08, nos logs de gasto do gateway (`/spend/logs`), numa análise da VALE3 que custou US$ 0,0143 em 37 linhas, commit `2d0b8c8`.
+- O callback do LangSmith no gateway recebe 401 da API do LangSmith a cada chamada, então os traces não chegam lá. Conferido em 2026-12-09, nos logs do container `litellm-litellm-1`.
 
 ## pipeline-inteligencia-financeira-b3-mcp
 
@@ -24,6 +25,8 @@ Repositórios no GitHub (conferidos em 2026-12-08 com `gh repo list igorc22`): `
 
 - O agente não suporta cancelamento: o `cancel` do executor levanta `UnsupportedOperationError`. Se o cliente desiste por tempo, a análise e o gasto dela continuam. Conferido em 2026-12-08, commit `6063f30`, em `servidor_a2a/executor.py`.
 - A recusa de dois tickers numa mensagem volta como tarefa em `TASK_STATE_REJECTED`, sem chamar modelo. Conferido em 2026-12-08, pelo gateway, com a mensagem "VALE3 PETR4".
+- O padrão de ticker do agente é `[A-Z]{4}[0-9]{1,2}`, então ele recusa ticker com dígito no meio, como `B3SA3`, com "Ticker inválido: use o código da B3, ex: VALE3.". A carteira aceita esse formato. Conferido em 2026-12-09, commit `6063f30`, em `fluxo_financeiro/shared/utils.py`, e na execução real da carteira.
+- Um container só, com 11 análises ao mesmo tempo, levou de 96 a 165 segundos em cada uma, contra cerca de 22 de uma sozinha. Conferido em 2026-12-09, nos logs do agente, na sessão `carteira-exemplo-7636f1dd`.
 
 ## pipeline-inteligencia-financeira-b3
 
