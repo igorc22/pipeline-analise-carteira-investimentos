@@ -16,6 +16,7 @@ uv run pytest -q                          # testes, sem rede externa
 uv run ruff check src tests scripts       # lint
 uv run python -m fluxo_carteira           # confere se o gateway responde em LITELLM_BASE_URL
 uv run python -m fluxo_carteira analisar VALE3   # pede uma análise real ao agente pelo gateway (gasta LLM)
+uv run python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml   # diagnóstico da carteira inteira (gasta LLM)
 git config core.hooksPath .githooks       # ativa os hooks do repositório, uma vez por clone
 ```
 

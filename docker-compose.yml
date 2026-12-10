@@ -1,5 +1,6 @@
 # Fluxo de carteira na rede do ecossistema. Não é servidor: roda uma tarefa e sai.
 #   docker compose run --rm --build carteira   -> confere se o container alcança o gateway
+#   docker compose run --rm carteira python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml   -> diagnóstico real, gasta LLM
 #   docker compose run --rm carteira python -m fluxo_carteira analisar VALE3   -> análise real, gasta LLM
 # Antes: docker network create agentes-net (uma vez) e o gateway de pé (make up na pasta do litellm).
 services:
@@ -16,6 +17,9 @@ services:
       # Dentro da agentes-net o gateway atende pelo nome do serviço. Sobrescreve o localhost do .env,
       # que só vale para rodar fora do Docker.
       LITELLM_BASE_URL: http://litellm:4000
+    # A imagem não leva carteiras/ (o .dockerignore só libera o código): a pasta entra em tempo de execução, só leitura.
+    volumes:
+      - ./carteiras:/app/carteiras:ro
     # Sem `ports`: nada escuta aqui dentro. LLM, A2A e MCP saem daqui para o gateway.
     networks:
       agentes-net:

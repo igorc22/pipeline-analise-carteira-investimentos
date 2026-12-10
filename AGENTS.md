@@ -6,7 +6,7 @@ Este arquivo orienta agentes de código (Claude Code, Codex, Cursor e similares)
 
 Orquestrador de carteira do ecossistema B3. Ele recebe as posições de uma carteira de 10 a 15 ações, pede a análise de cada ação ao pipeline de inteligência financeira por A2A, através do gateway LiteLLM, e escreve um relatório rotulado `[Diagnóstico da Carteira]`. O perfil do investidor, a conversa em andamento e o histórico de diagnósticos ficam em três camadas de memória no Postgres do gateway.
 
-Estado atual: setup, fase 1 e fase 2 feitos. Existem o `pyproject.toml` (com `pydantic` e `pyyaml`), o pacote `src/fluxo_carteira` com o leitor de carteiras, os modelos e as funções de peso, o `Dockerfile`, o `docker-compose.yml` na `agentes-net` e o `.env.example`. A carteira já fala com o gateway por LLM, MCP e A2A (`llm.py`, `mcp_b3.py`, `a2a_b3.py`) e `python -m fluxo_carteira analisar VALE3` pede uma análise real. O grafo e o relatório ainda não existem. Não há `Makefile`. A imagem foi buildada e a análise rodou dentro dela em 2026-12-08. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
+Estado atual: setup e fases 1, 2 e 3 feitos. O pacote `src/fluxo_carteira` lê a carteira, fala com o gateway por LLM, MCP e A2A, roda o grafo LangGraph (`grafo.py`) e monta o relatório em código, sem LLM (`relatorio.py`). `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` faz o diagnóstico inteiro, com 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`), e rodou dentro do container em 2026-12-09. Não há `Makefile`. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
 
 O desenvolvimento é guiado por especificação. A spec fica em `docs/specs/`, o plano em `docs/planos/` (o das fases é `docs/planos/2026-11-16-fases-da-carteira.md`) e cada decisão em `docs/decisoes/`. Spec e plano levam no cabeçalho o status (rascunho, aprovada, implementada ou substituída), a data e a spec de origem, e plano só começa com a spec aprovada. Escreva esses documentos nessas pastas, em português, e não em pasta de plugin ou de ferramenta. Duas regras de carteira estão decididas: o peso de cada posição e o peso de cada setor, comparados com os limites que o investidor declarou no perfil. As outras métricas do nível da carteira (risco, correlação, alocação) ainda estão no estudo do Igor, então não implemente nenhuma por conta própria.
 
@@ -62,6 +62,7 @@ docker network create agentes-net          # uma vez, antes do primeiro up de qu
 docker compose config -q                   # valida o compose
 docker compose run --rm --build carteira   # a mesma conferência, de dentro da agentes-net
 docker compose run --rm carteira python -m fluxo_carteira analisar VALE3   # análise real pelo gateway, gasta chamadas de LLM
+docker compose run --rm carteira python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml   # diagnóstico real, cerca de US$ 0,16 com o cache frio
 ```
 
 O compose não publica porta e não tem `restart`: o serviço roda uma tarefa e sai. Dentro do container, `LITELLM_BASE_URL` vale `http://litellm:4000`, definido no `environment` do compose para sobrescrever o `localhost` do `.env`.
@@ -84,10 +85,15 @@ pipeline-analise-carteira-investimentos/
 ├── Dockerfile               # builder com uv e runtime enxuto, usuário app
 ├── docker-compose.yml       # serviço carteira na agentes-net, apelido carteira-b3
 ├── src/fluxo_carteira/      # o pacote (layout src, como no MCP)
-│   ├── __main__.py          # conferência do gateway
+│   ├── __main__.py          # conferência do gateway e despacho da CLI
+│   ├── cli.py               # comandos analisar e diagnosticar
 │   ├── modelos.py           # posição, perfil do investidor e carteira
 │   ├── leitor.py            # lê carteiras/*.yaml e recusa o que não respeita o formato
+│   ├── llm.py, mcp_b3.py, a2a_b3.py, rastreio.py   # clientes do gateway e rastreio da sessão
+│   ├── cotacoes.py, setores.py   # cotação e setor pelo MCP B3
 │   ├── pesos.py             # peso por ativo e por setor, funções puras
+│   ├── grafo.py             # grafo LangGraph: coleta, análises em paralelo, pesos e relatório
+│   ├── relatorio.py         # relatório em função pura, com o detector nos textos de fora
 │   └── linguagem.py         # detector de linguagem de recomendação
 ├── carteiras/               # exemplo.yaml (fictícia); as carteiras reais ficam fora do git
 ├── tests/                   # espelha as pastas de src/fluxo_carteira

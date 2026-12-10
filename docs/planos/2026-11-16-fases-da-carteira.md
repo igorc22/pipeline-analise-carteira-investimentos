@@ -1,6 +1,6 @@
 # Plano: fases da carteira
 
-Status: em andamento (aval do Igor em 2026-12-08; fase 2 feita no mesmo dia, as demais não começaram)
+Status: em andamento (aval do Igor em 2026-12-08; fases 1 e 2 feitas em 2026-12-08 e fase 3 em 2026-12-09)
 Data: 2026-11-16 (revisto em 2026-11-19 e 2026-12-07)
 Spec de origem: `docs/specs/2026-11-16-carteira-diagnostico.md`
 
@@ -15,7 +15,7 @@ Este plano é o mapa das fases. Cada fase ganha o próprio plano detalhado, com 
 - O MCP B3 tem 11 tools na `main`, entre elas `get_stock_quote`, `get_historical_prices` e `get_company_profile` (`setor`, `subsetor`, pares e sugestão de ticker). Os campos vêm da Brapi, e o que cada ticker devolve ainda não foi conferido para os 12 da carteira de exemplo (ver a fase 2).
 - O cliente MCP do `pipeline-b3-mcp` abre uma sessão por chamada de tool, e o `call_tool` do SDK faz um `list_tools` por sessão. Isso explica a quantidade de `list_tools` de cada análise, e o gateway não é a causa.
 - O Postgres do gateway já nasce com o banco `agentes` e a extensão `vector`. Ele fica só na rede privada daquele compose, sem porta publicada.
-- Neste repositório: `pyproject.toml` com o grupo dev, o pacote `fluxo_carteira`, um `Dockerfile`, um `docker-compose.yml` na `agentes-net` com o apelido `carteira-b3` e um `.env.example`. O container hoje roda `python -m fluxo_carteira`, que só confere se o gateway responde em `/health/liveliness`. O repositório não tem commit.
+- Neste repositório: `pyproject.toml` com o grupo dev, o pacote `fluxo_carteira`, um `Dockerfile`, um `docker-compose.yml` na `agentes-net` com o apelido `carteira-b3` e um `.env.example`. O container hoje roda `python -m fluxo_carteira`, que só confere se o gateway responde em `/health/liveliness`. Havia o setup sem commit quando este plano foi escrito; hoje a `main` tem o histórico das fases.
 
 ## Por onde cada coisa passa
 
@@ -131,6 +131,8 @@ O relatório desta fase mostra a tabela de posições com os pesos por ativo e p
 
 Pronto quando o grafo roda de ponta a ponta nos testes com gateway falso, e uma execução real da carteira de exemplo sai por uma CLI dentro do container, com o custo da carteira e o de cada análise agrupados no gateway.
 
+Feito em 2026-12-09 (`docs/planos/2026-12-09-fase-3-grafo.md`), com o código escrito pelo agente `implementador` em haiku, fatia a fatia, e revisado pelo agente principal. `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` roda o grafo e escreve o relatório, montado em código e sem LLM. A primeira execução real, dentro do container (sessão `carteira-exemplo-7636f1dd`), levou 145 segundos e custou US$ 0,1618 em 392 chamadas, todas agrupadas pela sessão da carteira no gateway, sem nenhum 429, retry ou fallback. Com 11 análises ao mesmo tempo, o pipeline levou de 96 a 165 segundos em cada uma, contra cerca de 22 sozinha, e só a VALE3 voltou antes dos 120 segundos. Daí a decisão de 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`). Uma segunda execução, minutos depois, levou 54 segundos e saiu com tudo menos a B3SA3, mas metade das chamadas veio do cache do gateway, então ela não mede a nova janela. A B3SA3 é recusada pelo próprio pipeline, cujo padrão de ticker não aceita dígito no meio do código (`docs/memoria/vizinhos.md`).
+
 ### Fase 4: análise no nível da carteira (depende do estudo)
 
 O conteúdo desta fase sai do estudo do Igor. A concentração por ativo e por setor já entrou na fase 2. Ficam como roteiro de leitura, sem compromisso de implementar nenhum:
@@ -201,4 +203,4 @@ Se um dos dois pesar demais, a saída é um segundo servidor só para o que tem 
 
 1. Memória e checkpointer: o estudo de frameworks (`docs/planos/2026-12-08-estudo-de-memoria.md`). Bloqueia a fase 5 e as eventuais mudanças no repositório do gateway. Até lá o grafo roda sem checkpointer persistente, o que não atrapalha as fases 1 a 4.
 2. Onde moram as tools de memória: no MCP B3 ou num segundo servidor (seção acima), depois de conferir a permissão por tool no gateway e de saber qual framework de memória foi escolhido, porque alguns trazem as próprias tools.
-3. O valor de N da janela deslizante, que depende da fase 0. A origem das posições (YAML à mão), os vários investidores sem login, o modelo `gemini-flash` com fallback no gateway, o timeout por ativo e o campo do setor já estão decididos.
+3. O valor de N da janela deslizante: 4, decidido em 2026-12-09 com a primeira execução real, a confirmar numa execução com o cache frio. A origem das posições (YAML à mão), os vários investidores sem login, o modelo `gemini-flash` com fallback no gateway, o timeout por ativo e o campo do setor já estão decididos.

@@ -1,10 +1,9 @@
 # Estado atual
 
-Conferido em 2026-12-07.
+Conferido em 2026-12-09.
 
-- As fases 1 e 2 do plano das fases estão feitas: os clientes de LLM, MCP e A2A pelo gateway, a busca de setor, o leitor de `carteiras/*.yaml`, os modelos e as funções de peso por ativo e por setor. `python -m fluxo_carteira` confere o gateway, e `python -m fluxo_carteira analisar VALE3` pede uma análise real (rodou dentro do Docker em 2026-12-08). O grafo e o relatório não existem. Origem: `src/fluxo_carteira/`.
-- Nenhuma dependência de execução foi instalada. Origem: `pyproject.toml`.
-- A imagem Docker ainda não foi buildada, porque o Docker Desktop estava desligado quando o `Dockerfile` foi escrito. Origem: `AGENTS.md`.
-- Não há commit. A branch `main` está vazia, e o Igor pediu para não commitar por enquanto. Origem: `git log`.
-- A chave virtual `carteira_b3` existe no gateway desde 2026-12-08, com limite de US$ 2,00 durante o estudo de memória, os quatro aliases, o agente `pipeline-b3-mcp` e três tools do MCP B3. Origem: consulta ao gateway em 2026-12-08.
-- A spec do diagnóstico está em rascunho, e o plano das fases só começa quando ela for aprovada. Origem: `docs/specs/2026-11-16-carteira-diagnostico.md`.
+- As fases 1, 2 e 3 do plano das fases estão feitas. `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` lê a carteira, busca cotação e setor pelo MCP, pede a análise de cada ação ao pipeline por A2A, calcula os pesos e escreve o relatório em código, sem LLM. Rodou dentro do container em 2026-12-09. Origem: `src/fluxo_carteira/` e `docs/planos/2026-12-09-fase-3-grafo.md`.
+- O grafo roda 4 análises por vez, com 180 segundos por ativo. Esses valores vieram da primeira execução real e ainda pedem uma execução com o cache do gateway frio para se confirmar. Origem: `docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`.
+- O detector de linguagem de recomendação (`linguagem.py`) deixa passar recomendação dita como substantivo ou rating, imperativos além de "compre" e "preço justo", e marca errado "a venda já anunciada". A ampliação fica para uma fatia própria, depois do grafo. Origem: revisão do `revisor-regulatorio` em 2026-12-09, em `docs/registro/prompts.md`.
+- A chave virtual `carteira_b3` existe no gateway desde 2026-12-08, com limite de US$ 2,00 durante o estudo de memória, os quatro aliases, o agente `pipeline-b3-mcp` e três tools do MCP B3. O gasto das análises cai na chave do pipeline, e esse limite não o cobre. Origem: `/spend/logs` em 2026-12-08 e 2026-12-09.
+- O estudo de memória tem spec aprovada e plano em rascunho, esperando o aval do Igor. Origem: `docs/planos/2026-12-08-estudo-de-memoria.md`.

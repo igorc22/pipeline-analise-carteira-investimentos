@@ -1,14 +1,23 @@
-"""Linha de comando: `python -m fluxo_carteira analisar VALE3` pede uma análise ao agente pelo gateway."""
+"""Linha de comando: `analisar VALE3` pede uma análise ao agente, `diagnosticar ARQUIVO` gera o relatório da carteira.
+
+Ambos falam com o gateway LiteLLM, e `diagnosticar` gasta chamadas de LLM.
+"""
 
 import asyncio
 import sys
 import uuid
+from pathlib import Path
+
+import httpx
 
 from fluxo_carteira.a2a_b3 import cliente_a2a_do_ambiente
+from fluxo_carteira.grafo import analises_simultaneas_do_ambiente, diagnosticar
+from fluxo_carteira.leitor import ler_carteira
+from fluxo_carteira.mcp_b3 import cliente_do_ambiente
 from fluxo_carteira.modelos import TICKER_B3
 from fluxo_carteira.rastreio import metadados_da_execucao, sessao_da_execucao
 
-USO = "uso: python -m fluxo_carteira [analisar TICKER]  (sem argumento, confere se o gateway responde)"
+USO = "uso: python -m fluxo_carteira [analisar TICKER | diagnosticar ARQUIVO]  (sem argumento, confere se o gateway responde)"
 
 
 async def analisar(ticker: str) -> int:
@@ -26,6 +35,29 @@ async def analisar(ticker: str) -> int:
     return 0
 
 
+async def diagnosticar_carteira(caminho: str) -> int:
+    """Imprime o relatório. Sai com 2 se a carteira ou a configuração é inválida e com 1 se o gateway não responde."""
+    try:
+        carteira = ler_carteira(Path(caminho))
+        janela = analises_simultaneas_do_ambiente()
+    except ValueError as erro:  # CarteiraInvalida é ValueError
+        print(erro, file=sys.stderr)
+        return 2
+    investidor = carteira.perfil.investidor_id
+    sessao = f"carteira-{investidor}-{uuid.uuid4().hex[:8]}"
+    print(f"sessão no gateway: {sessao}", file=sys.stderr)
+    try:
+        with sessao_da_execucao(sessao), metadados_da_execucao(investidor=investidor, origem="cli"):
+            async with cliente_a2a_do_ambiente() as a2a:
+                texto = await diagnosticar(carteira, cliente_do_ambiente(), a2a, janela)
+    except httpx.HTTPError as erro:
+        # Só o tipo: a mensagem de rede pode trazer a URL.
+        print(f"o gateway não respondeu: {type(erro).__name__}", file=sys.stderr)
+        return 1
+    print(texto)
+    return 0
+
+
 def despachar(argumentos: list[str]) -> int:
     """Roda o comando pedido. Sem argumento não chega aqui: o `__main__` faz a conferência do gateway."""
     if len(argumentos) == 2 and argumentos[0] == "analisar":
@@ -34,5 +66,7 @@ def despachar(argumentos: list[str]) -> int:
             print(f"ticker fora do formato da B3: {ticker!r}", file=sys.stderr)
             return 2
         return asyncio.run(analisar(ticker))
+    if len(argumentos) == 2 and argumentos[0] == "diagnosticar":
+        return asyncio.run(diagnosticar_carteira(argumentos[1]))
     print(USO, file=sys.stderr)
     return 2

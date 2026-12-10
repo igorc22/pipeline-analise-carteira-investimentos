@@ -1,6 +1,6 @@
 # Spec: diagnóstico de carteira
 
-Status: aprovada (Igor, 2026-12-08)
+Status: implementada (2026-12-09)
 Data: 2026-11-16 (revista em 2026-12-08)
 Plano: `docs/planos/2026-11-16-fases-da-carteira.md`
 
@@ -25,7 +25,7 @@ Receber as posições de uma carteira, pedir a análise de cada ação ao pipeli
 2. Peso por setor: a mesma conta agrupada pelo campo `setor` devolvido por `get_company_profile`, comparada com o limite por setor do perfil. O `subsetor` aparece só como informação. Ativo sem `setor` vai para o grupo "sem setor informado", que vira aviso e não é comparado com limite (`docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`).
 3. As duas regras são funções puras, testadas sem rede. O LLM redige em cima dos números prontos e não recalcula nenhum.
 4. Posição sem cotação vira aviso e fica fora da soma, com `None` no peso.
-5. Um ativo que falha não derruba a carteira. Timeout ou erro numa análise vira aviso com o ticker e a causa. O timeout inicial é de 120 segundos por ativo, contado a partir do início da análise, e será validado com dados (`docs/decisoes/2026-12-07-timeout-por-ativo-inicial.md`).
+5. Um ativo que falha não derruba a carteira. Timeout ou erro numa análise vira aviso com o ticker e a causa. O timeout é de 180 segundos por ativo, contado a partir do início da análise, com no máximo 4 análises ao mesmo tempo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`).
 
 ## Perfil do investidor nesta spec
 
@@ -46,11 +46,11 @@ Cada critério fica como pendente até existir o teste que o cobre. Quando o tes
 2. O peso por ativo da carteira de exemplo soma 100%, com tolerância de arredondamento, e nenhuma posição passa de 15%. A variante concentrada dos testes passa de 15%.
 3. O peso por setor agrupa pelo setor de `get_company_profile`. A carteira de exemplo não passa de 30% em nenhum setor, mesmo com quatro pares de papéis no mesmo setor (cada par fica perto de 16,7%, entre 16,4% e 17,9% com as cotações dos testes), e a variante concentrada passa.
 4. Posição sem cotação aparece como aviso, com peso `None` e fora da soma. Ativo sem setor aparece no grupo "sem setor informado", como aviso e sem comparação com limite.
-5. Pendente: O relatório traz o rótulo `[Diagnóstico da Carteira]`, o aviso fixo de que o texto não é recomendação e a distância até cada limite declarado.
-6. Pendente: O relatório não contém construção de recomendação (compra, venda, preço-alvo, carteira sugerida).
-7. Pendente: Com um ativo falhando num teste com gateway falso, os demais saem no relatório e o ativo com falha vira aviso com ticker e causa.
-8. Pendente: Nenhuma chamada de produto vai a provedor, pipeline ou MCP fora do endereço do gateway.
-9. Pendente: Uma execução real da carteira de exemplo sai por CLI dentro do container, com o custo da carteira e o de cada análise agrupados no gateway.
+5. O relatório traz o rótulo `[Diagnóstico da Carteira]`, o aviso fixo de que o texto não é recomendação e a distância até cada limite declarado.
+6. O relatório não contém construção de recomendação (compra, venda, preço-alvo, carteira sugerida).
+7. Com um ativo falhando num teste com gateway falso, os demais saem no relatório e o ativo com falha vira aviso com ticker e causa.
+8. Nenhuma chamada de produto vai a provedor, pipeline ou MCP fora do endereço do gateway.
+9. Uma execução real da carteira de exemplo sai por CLI dentro do container, com o custo da carteira e o de cada análise agrupados no gateway.
 
 Os limites de 15% por ativo e 30% por setor são do investidor fictício do exemplo. Numa carteira equilibrada de 12 ações, cada posição fica perto de 8,3%.
 
@@ -60,4 +60,4 @@ Os limites de 15% por ativo e 30% por setor são do investidor fictício do exem
 - Vários investidores, sem login: cada arquivo de `carteiras/` simula um, com o `investidor_id` no cabeçalho.
 - O modelo é o `gemini-flash`, o alias barato que os outros projetos usam. O fallback fica na configuração do gateway e não é decidido aqui.
 
-Em aberto: o valor de N da janela deslizante, que depende dos experimentos da fase 0 do plano. A fase 2 não usa.
+O valor de N da janela deslizante foi decidido em 2026-12-09 com dados da primeira execução real: 4 análises por vez (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`).

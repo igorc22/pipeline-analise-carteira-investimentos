@@ -56,7 +56,7 @@ async def test_resposta_estruturada_e_lista_desembrulhada(servidor):
     async with _cliente(servidor).sessao() as sessao:
         cotacao = await sessao.chamar("get_stock_quote", {"ticker": "VALE3"})
         historico = await sessao.chamar("get_historical_prices", {"ticker": "VALE3"})
-    assert cotacao.dados == {"ticker": "VALE3", "preco": 10.5}
+    assert cotacao.dados == {"ticker": "VALE3", "preco_atual": 10.5}
     assert cotacao.avisos == []
     assert [linha["fechamento"] for linha in historico.dados] == [10.0, 10.5]
 

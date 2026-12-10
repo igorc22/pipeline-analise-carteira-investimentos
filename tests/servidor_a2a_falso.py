@@ -1,8 +1,9 @@
 """Agente A2A falso no loopback, montado com o próprio a2a-sdk, no mesmo caminho que o gateway usa.
 
-Responde conforme o texto recebido: VALE3 conclui com markdown e JSON, SEMJSON3 conclui só com
-markdown, dois tickers são recusados, FALH3 falha, VAZIO3 conclui sem artefato e LENTA3 não termina.
-Guarda os cabeçalhos de cada requisição.
+Responde conforme o texto recebido: VALE3 conclui com markdown e JSON, SEMJSON3 (ou SEMJ3) conclui só
+com markdown, dois tickers são recusados, FALH3 falha, VAZIO3 (ou VAZI3) conclui sem artefato e LENTA3
+(ou LENT3) não termina. Ticker que começa com DEMO espera 0,3 s e conta as análises em andamento, para
+o teste de paralelismo. Guarda os cabeçalhos de cada requisição.
 """
 
 import asyncio
@@ -26,6 +27,9 @@ CAMINHO = f"/a2a/{AGENTE}"
 
 
 class _Executor(AgentExecutor):
+    def __init__(self, servidor: "ServidorA2AFalso"):
+        self.servidor = servidor
+
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
         tarefa = context.current_task or new_task_from_user_message(context.message)
         await event_queue.enqueue_event(tarefa)
@@ -35,22 +39,33 @@ class _Executor(AgentExecutor):
         def frase(conteudo: str):
             return atualizador.new_agent_message([new_text_part(conteudo)])
 
-        if len(texto.split()) > 1:
-            await atualizador.reject(frase(f"Envie um ticker por mensagem: encontrei {', '.join(texto.split())}."))
-        elif texto == "FALH3":
-            await atualizador.failed(frase("Erro ao analisar FALH3: RuntimeError"))
-        elif texto == "LENTA3":
-            await asyncio.sleep(30)
-        elif texto == "VAZIO3":
-            await atualizador.complete()
-        else:
+        async def concluir(com_json: bool):
             await atualizador.start_work(frase("Etapa concluída: Analyzer"))
             partes = [new_text_part(f"# Análise de {texto}\n\nDiagnóstico.", media_type="text/markdown")]
-            if texto != "SEMJSON3":
+            if com_json:
                 dados = {"ticker": texto, "relatorio": {"resumo": "Resumo", "riscos": ["liquidez"]}}
                 partes.append(new_data_part(dados, media_type="application/json"))
             await atualizador.add_artifact(partes, name="relatorio")
             await atualizador.complete()
+
+        if len(texto.split()) > 1:
+            await atualizador.reject(frase(f"Envie um ticker por mensagem: encontrei {', '.join(texto.split())}."))
+        elif texto == "FALH3":
+            await atualizador.failed(frase("Erro ao analisar FALH3: RuntimeError"))
+        elif texto in ("LENTA3", "LENT3"):
+            await asyncio.sleep(30)
+        elif texto in ("VAZIO3", "VAZI3"):
+            await atualizador.complete()
+        elif texto.startswith("DEMO"):
+            self.servidor.em_andamento += 1
+            self.servidor.maximo_simultaneo = max(self.servidor.maximo_simultaneo, self.servidor.em_andamento)
+            try:
+                await asyncio.sleep(0.3)
+                await concluir(com_json=True)
+            finally:
+                self.servidor.em_andamento -= 1
+        else:
+            await concluir(com_json=texto not in ("SEMJSON3", "SEMJ3"))
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
         raise NotImplementedError
@@ -76,6 +91,8 @@ class _Espiao:
 class ServidorA2AFalso:
     def __init__(self):
         self.cabecalhos: list[dict[str, str]] = []
+        self.em_andamento = 0
+        self.maximo_simultaneo = 0
         self.porta = _porta_livre()
         self.url_base = f"http://127.0.0.1:{self.porta}"
         cartao = AgentCard(
@@ -90,7 +107,7 @@ class ServidorA2AFalso:
             default_output_modes=["text/markdown", "application/json"],
         )
         tratador = DefaultRequestHandler(
-            agent_executor=_Executor(), task_store=InMemoryTaskStore(), agent_card=cartao
+            agent_executor=_Executor(self), task_store=InMemoryTaskStore(), agent_card=cartao
         )
         app = Starlette(routes=[*create_jsonrpc_routes(tratador, CAMINHO)])
         config = uvicorn.Config(_Espiao(app, self), host="127.0.0.1", port=self.porta, log_level="error")

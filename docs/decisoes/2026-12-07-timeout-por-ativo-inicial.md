@@ -1,6 +1,6 @@
 # Decisão: timeout inicial de 120 segundos por ativo
 
-Status: vigente, a validar com dados
+Status: substituída por `docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`
 Data: 2026-12-07
 Decidido por: Igor
 
