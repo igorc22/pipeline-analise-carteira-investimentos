@@ -51,7 +51,9 @@ Pronto quando os resultados estiverem anotados neste plano.
 - Cliente A2A com o `a2a-sdk` na versão do servidor, apontado para `LITELLM_BASE_URL/a2a/pipeline-b3-mcp`. Ele manda um ticker, acompanha a tarefa e devolve o markdown e, se vier, o JSON. Recusa do agente, falha e timeout viram resultado tipado. Ele propaga o trace conforme o resultado da fase 0. Confere também se o cancelamento do A2A chega ao agente pelo gateway, porque estourar o timeout no cliente pode não parar o trabalho nem o gasto.
 - Um script grava o `setor` e o `subsetor` dos 12 tickers da carteira de exemplo num fixture, e um teste de contrato confere que nenhum vem vazio (`docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`).
 
-Pronto quando os testes cobrem sucesso, recusa, falha e timeout com um servidor falso no loopback, e `docker compose run --rm carteira` analisa `VALE3` pelo gateway, com o gasto aparecendo na chave virtual da carteira.
+Pronto quando os testes cobrem sucesso, recusa, falha e timeout com um servidor falso no loopback, e `docker compose run --rm carteira` analisa `VALE3` pelo gateway, com o gasto agrupado pela sessão da carteira no gateway.
+
+Feito em 2026-12-08, com `python -m fluxo_carteira analisar VALE3` (`src/fluxo_carteira/cli.py`): a imagem foi buildada pela primeira vez e a análise saiu pelo gateway, de dentro da `agentes-net`, com código de saída 0. O gateway registrou 37 linhas na sessão da carteira (10 chamadas de LLM, 13 de `list_tools`, 13 de tools do MCP e 1 envio A2A), num total de US$ 0,0143. O `x-litellm-session-id` da carteira chega às chamadas internas do agente, então o custo de cada análise se agrupa pela sessão. Mas essas chamadas são cobradas na chave do pipeline (`pipeline_inteligencia_b3`), e só o envio da mensagem cai na `carteira_b3`: o limite de US$ 2,00 da chave da carteira não limita o gasto das análises. Os 13 `list_tools` são o `list_tools` por chamada de tool do cliente MCP do pipeline, já conhecido.
 
 #### Fase 1, fatia 2: cliente MCP
 

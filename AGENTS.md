@@ -6,7 +6,7 @@ Este arquivo orienta agentes de código (Claude Code, Codex, Cursor e similares)
 
 Orquestrador de carteira do ecossistema B3. Ele recebe as posições de uma carteira de 10 a 15 ações, pede a análise de cada ação ao pipeline de inteligência financeira por A2A, através do gateway LiteLLM, e escreve um relatório rotulado `[Diagnóstico da Carteira]`. O perfil do investidor, a conversa em andamento e o histórico de diagnósticos ficam em três camadas de memória no Postgres do gateway.
 
-Estado atual: setup e fase 2 feitos. Existem o `pyproject.toml` (com `pydantic` e `pyyaml`), o pacote `src/fluxo_carteira` com o leitor de carteiras, os modelos e as funções de peso, o `Dockerfile`, o `docker-compose.yml` na `agentes-net` e o `.env.example`. O grafo, o cliente do gateway e o relatório ainda não existem. Não há `Makefile`. A imagem ainda não foi buildada, porque o Docker estava desligado quando o `Dockerfile` foi escrito: valide com `docker compose run --rm --build carteira` antes de confiar nela. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
+Estado atual: setup, fase 1 e fase 2 feitos. Existem o `pyproject.toml` (com `pydantic` e `pyyaml`), o pacote `src/fluxo_carteira` com o leitor de carteiras, os modelos e as funções de peso, o `Dockerfile`, o `docker-compose.yml` na `agentes-net` e o `.env.example`. A carteira já fala com o gateway por LLM, MCP e A2A (`llm.py`, `mcp_b3.py`, `a2a_b3.py`) e `python -m fluxo_carteira analisar VALE3` pede uma análise real. O grafo e o relatório ainda não existem. Não há `Makefile`. A imagem foi buildada e a análise rodou dentro dela em 2026-12-08. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
 
 O desenvolvimento é guiado por especificação. A spec fica em `docs/specs/`, o plano em `docs/planos/` (o das fases é `docs/planos/2026-11-16-fases-da-carteira.md`) e cada decisão em `docs/decisoes/`. Spec e plano levam no cabeçalho o status (rascunho, aprovada, implementada ou substituída), a data e a spec de origem, e plano só começa com a spec aprovada. Escreva esses documentos nessas pastas, em português, e não em pasta de plugin ou de ferramenta. Duas regras de carteira estão decididas: o peso de cada posição e o peso de cada setor, comparados com os limites que o investidor declarou no perfil. As outras métricas do nível da carteira (risco, correlação, alocação) ainda estão no estudo do Igor, então não implemente nenhuma por conta própria.
 
@@ -61,6 +61,7 @@ uv run python scripts/barramentos.py resumo  # conta os barramentos dos hooks po
 docker network create agentes-net          # uma vez, antes do primeiro up de qualquer projeto
 docker compose config -q                   # valida o compose
 docker compose run --rm --build carteira   # a mesma conferência, de dentro da agentes-net
+docker compose run --rm carteira python -m fluxo_carteira analisar VALE3   # análise real pelo gateway, gasta chamadas de LLM
 ```
 
 O compose não publica porta e não tem `restart`: o serviço roda uma tarefa e sai. Dentro do container, `LITELLM_BASE_URL` vale `http://litellm:4000`, definido no `environment` do compose para sobrescrever o `localhost` do `.env`.

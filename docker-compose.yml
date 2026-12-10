@@ -1,5 +1,6 @@
 # Fluxo de carteira na rede do ecossistema. Não é servidor: roda uma tarefa e sai.
-#   docker compose run --rm --build carteira   -> hoje, confere se o container alcança o gateway
+#   docker compose run --rm --build carteira   -> confere se o container alcança o gateway
+#   docker compose run --rm carteira python -m fluxo_carteira analisar VALE3   -> análise real, gasta LLM
 # Antes: docker network create agentes-net (uma vez) e o gateway de pé (make up na pasta do litellm).
 services:
   carteira:

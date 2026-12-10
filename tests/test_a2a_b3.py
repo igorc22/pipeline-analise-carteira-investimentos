@@ -46,12 +46,12 @@ async def test_sem_parte_json_fica_so_o_markdown(servidor):
 async def test_recusa_falha_e_resposta_vazia_viram_resultado_tipado(servidor):
     async with _cliente(servidor) as cliente:
         recusada = await cliente.analisar("VALE3 PETR4")
-        falhou = await cliente.analisar("FALHA3")
+        falhou = await cliente.analisar("FALH3")
         vazia = await cliente.analisar("VAZIO3")
     assert recusada.estado == "recusada"
     assert "um ticker por mensagem" in recusada.mensagem
     assert falhou.estado == "falhou"
-    assert "FALHA3" in falhou.mensagem
+    assert "FALH3" in falhou.mensagem
     assert vazia.estado == "resposta_invalida"
 
 

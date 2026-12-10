@@ -31,4 +31,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        from fluxo_carteira.cli import despachar
+
+        sys.exit(despachar(sys.argv[1:]))
     sys.exit(main())

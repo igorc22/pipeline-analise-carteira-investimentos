@@ -1,7 +1,7 @@
 """Agente A2A falso no loopback, montado com o próprio a2a-sdk, no mesmo caminho que o gateway usa.
 
 Responde conforme o texto recebido: VALE3 conclui com markdown e JSON, SEMJSON3 conclui só com
-markdown, dois tickers são recusados, FALHA3 falha, VAZIO3 conclui sem artefato e LENTA3 não termina.
+markdown, dois tickers são recusados, FALH3 falha, VAZIO3 conclui sem artefato e LENTA3 não termina.
 Guarda os cabeçalhos de cada requisição.
 """
 
@@ -37,8 +37,8 @@ class _Executor(AgentExecutor):
 
         if len(texto.split()) > 1:
             await atualizador.reject(frase(f"Envie um ticker por mensagem: encontrei {', '.join(texto.split())}."))
-        elif texto == "FALHA3":
-            await atualizador.failed(frase("Erro ao analisar FALHA3: RuntimeError"))
+        elif texto == "FALH3":
+            await atualizador.failed(frase("Erro ao analisar FALH3: RuntimeError"))
         elif texto == "LENTA3":
             await asyncio.sleep(30)
         elif texto == "VAZIO3":
