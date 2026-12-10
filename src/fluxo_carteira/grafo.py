@@ -22,7 +22,7 @@ from fluxo_carteira.rastreio import metadados_da_execucao
 from fluxo_carteira.setores import SetorDoAtivo, buscar_setores
 
 VARIAVEL_JANELA = "CARTEIRA_ANALISES_SIMULTANEAS"
-JANELA_PADRAO = 12
+JANELA_PADRAO = 4
 
 
 def _erro_de_janela(bruto: str) -> ValueError:
@@ -30,7 +30,7 @@ def _erro_de_janela(bruto: str) -> ValueError:
 
 
 def analises_simultaneas_do_ambiente() -> int:
-    """Lê CARTEIRA_ANALISES_SIMULTANEAS. Sem a variável, 12."""
+    """Lê CARTEIRA_ANALISES_SIMULTANEAS. Sem a variável, 4."""
     bruto = os.getenv(VARIAVEL_JANELA)
     if bruto is None:
         return JANELA_PADRAO

@@ -20,7 +20,7 @@ from fluxo_carteira.rastreio import cabecalhos_de_rastreio, cabecalhos_langsmith
 
 URL_PADRAO = "http://localhost:4000"
 AGENTE_PADRAO = "pipeline-b3-mcp"
-TIMEOUT_PADRAO_S = 120.0
+TIMEOUT_PADRAO_S = 180.0
 NOME_ARTEFATO = "relatorio"
 
 Estado = Literal["concluida", "recusada", "falhou", "tempo_esgotado", "erro_de_comunicacao", "resposta_invalida"]

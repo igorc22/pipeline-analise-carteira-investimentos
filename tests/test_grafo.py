@@ -42,9 +42,9 @@ async def _rodar(servidor_mcp, servidor_a2a, carteira, timeout_s=20.0, janela=12
         return await diagnosticar(carteira, mcp, a2a, janela)
 
 
-def test_janela_sem_variavel_vale_12(monkeypatch):
+def test_janela_sem_variavel_vale_4(monkeypatch):
     monkeypatch.delenv(VARIAVEL_JANELA, raising=False)
-    assert analises_simultaneas_do_ambiente() == 12
+    assert analises_simultaneas_do_ambiente() == 4
 
 
 def test_janela_le_o_valor_da_variavel(monkeypatch):
