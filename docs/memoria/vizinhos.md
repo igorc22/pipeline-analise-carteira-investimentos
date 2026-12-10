@@ -8,16 +8,22 @@ Repositórios no GitHub (conferidos em 2026-12-08 com `gh repo list igorc22`): `
 
 - Tem 11 tools: `get_stock_quote`, `get_company_profile`, `get_fundamental_data`, `get_historical_prices`, `get_quarterly_history`, `get_piotroski_score`, `get_economic_indicators`, `get_risk_metrics`, `detect_stock_anomalies`, `search_financial_news` e `search_web`. Conferido em 2026-12-07, `mcp-server-b3-finance` no commit `68bf314`, em `mcp-server-b3-finance/src/mcp_server_b3/tools/`.
 - `get_company_profile` devolve `setor` e `subsetor` (Brapi). Conferido em 2026-12-07, mesmo commit, em `mcp-server-b3-finance/src/mcp_server_b3/clients/brapi_client.py`.
+- Os dois campos vêm na classificação da B3, em português (por exemplo "Serviços Financeiros" e "Energia"), dentro do envelope `{"dados": ..., "avisos": [...]}`. Os 12 ativos da carteira de exemplo vieram com os dois preenchidos, e o resultado está em `tests/fixtures/setores_exemplo.json`. Conferido em 2026-12-08, pelo gateway, com o servidor no commit `68bf314`.
 
 ## litellm
 
 - O fallback de `gemini-flash` e de `gemini-pro` é `claude-sonnet`. O cache de respostas usa Redis com ttl de 3600 segundos. Conferido em 2026-12-07, `litellm` no commit `2d0b8c8`, em `config.yaml`.
 - Os agentes A2A permitidos para cadastro pela interface são `pipeline-b3` e `pipeline-b3-mcp`. Conferido em 2026-12-07, mesmo commit, em `user_url_allowed_hosts`.
+- O cartão do agente que o gateway publica (`/a2a/pipeline-b3-mcp/.well-known/agent-card.json`) traz `localhost:4000` na URL, então um cliente dentro do Docker não deve segui-lo. Conferido em 2026-12-08, pelo gateway, commit `2d0b8c8`.
+- Numa análise A2A, o `x-litellm-session-id` de quem chama chega às chamadas internas do agente e agrupa o custo, mas essas chamadas são cobradas na chave do próprio agente (`pipeline_inteligencia_b3`), e só o envio da mensagem cai na chave do chamador. Um limite de orçamento na chave do chamador não limita o gasto das análises. Conferido em 2026-12-08, nos logs de gasto do gateway (`/spend/logs`), numa análise da VALE3 que custou US$ 0,0143 em 37 linhas, commit `2d0b8c8`.
 
 ## pipeline-inteligencia-financeira-b3-mcp
 
-- É o agente de destino da carteira, cadastrado no gateway como `pipeline-b3-mcp`. Lê modelo e dados só pelo gateway. Conferido em 2026-12-07 por leitura do repositório, que está sem commit.
-- O cliente MCP dele (`fluxo_financeiro/mcp_b3/cliente.py`) abre uma sessão por chamada de tool, e o SDK faz um `list_tools` por sessão. Conferido em 2026-12-07, repositório sem commit.
+- É o agente de destino da carteira, cadastrado no gateway como `pipeline-b3-mcp`. Lê modelo e dados só pelo gateway. Conferido em 2026-12-07 por leitura do repositório, então sem commit. Em 2026-12-08 ele já tinha commits locais, sem remote (último `6063f30`).
+- O cliente MCP dele (`fluxo_financeiro/mcp_b3/cliente.py`) abre uma sessão por chamada de tool, e o SDK faz um `list_tools` por sessão. Conferido em 2026-12-07, e de novo em 2026-12-08, commit `6063f30`. A carteira reaproveita uma sessão por execução para evitar isso.
+
+- O agente não suporta cancelamento: o `cancel` do executor levanta `UnsupportedOperationError`. Se o cliente desiste por tempo, a análise e o gasto dela continuam. Conferido em 2026-12-08, commit `6063f30`, em `servidor_a2a/executor.py`.
+- A recusa de dois tickers numa mensagem volta como tarefa em `TASK_STATE_REJECTED`, sem chamar modelo. Conferido em 2026-12-08, pelo gateway, com a mensagem "VALE3 PETR4".
 
 ## pipeline-inteligencia-financeira-b3
 
