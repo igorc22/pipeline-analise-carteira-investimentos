@@ -11,7 +11,7 @@ SETORES = {"VALE3": "Materiais Básicos", "ITUB4": "Serviços Financeiros"}
 
 SAIDA_ESPERADA = """[Diagnóstico da Carteira]
 
-Este texto é um diagnóstico dos pesos e dos limites declarados pelo investidor e das análises de cada ação. Não é recomendação de compra, venda ou manutenção de valor mobiliário.
+Este texto é um diagnóstico dos pesos e dos limites declarados pelo investidor e das análises de cada ação, geradas por um pipeline automatizado. A comparação com os limites descreve a carteira e não indica operação. Não é recomendação de compra, venda ou manutenção de valor mobiliário.
 
 ## Pesos por ativo
 
@@ -20,7 +20,7 @@ Este texto é um diagnóstico dos pesos e dos limites declarados pelo investidor
 | VALE3 | 100 | R$ 6.500,00 | 65,0% | acima do limite em 50,0 p.p. |
 | ITUB4 | 100 | R$ 3.500,00 | 35,0% | acima do limite em 20,0 p.p. |
 
-Valor total considerado: R$ 10.000,00. Limite por ativo: 15,0%.
+Valor total considerado: R$ 10.000,00. Limite declarado por ativo: 15,0%.
 
 ## Pesos por setor
 
@@ -29,7 +29,7 @@ Valor total considerado: R$ 10.000,00. Limite por ativo: 15,0%.
 | Materiais Básicos | VALE3 | R$ 6.500,00 | 65,0% | acima do limite em 35,0 p.p. |
 | Serviços Financeiros | ITUB4 | R$ 3.500,00 | 35,0% | acima do limite em 5,0 p.p. |
 
-Limite por setor: 30,0%.
+Limite declarado por setor: 30,0%.
 
 ## Análise por ação
 
@@ -95,8 +95,8 @@ def test_saida_exata_do_relatorio():
 def test_limites_nao_declarados_aparecem_como_nao_declarado():
     texto = _relatorio(carteira=_carteira(limite_ativo_pct=None, limite_setor_pct=None))
     assert "limite não declarado" in texto
-    assert "Limite por ativo: não declarado." in texto
-    assert "Limite por setor: não declarado." in texto
+    assert "Limite declarado por ativo: não declarado." in texto
+    assert "Limite declarado por setor: não declarado." in texto
     assert "acima do limite" not in texto
     assert "abaixo do limite" not in texto
 
@@ -132,6 +132,33 @@ def test_linguagem_de_recomendacao_nas_analises_e_omitida():
     assert "- ITUB4: texto da análise omitido por linguagem de recomendação" in secao_avisos
     assert achar_recomendacao(texto) == []
     assert achar_recomendacao(AVISO_FIXO) == []
+
+
+# cobre: 2026-11-16-carteira-diagnostico CA6
+def test_aviso_de_fora_com_recomendacao_sai_omitido():
+    texto = _relatorio(avisos=["FALH3: análise falhou: recomendo vender"])
+    secao_avisos = texto.split("## Avisos")[1]
+    assert "- FALH3: aviso omitido por linguagem de recomendação" in secao_avisos
+    assert "recomendo vender" not in texto
+    assert achar_recomendacao(texto) == []
+
+
+# cobre: 2026-11-16-carteira-diagnostico CA6
+def test_avisos_omitidos_mantem_o_ticker_e_o_limpo_fica():
+    avisos = [
+        "VALE3: compre já",
+        "ITUB4: recomendo vender",
+        "Fonte parcial: recomendo comprar",
+        "PETR4: sem cotação, fora do cálculo dos pesos",
+    ]
+    texto = _relatorio(avisos=avisos)
+    secao_avisos = texto.split("## Avisos")[1]
+    assert "- VALE3: aviso omitido por linguagem de recomendação" in secao_avisos
+    assert "- ITUB4: aviso omitido por linguagem de recomendação" in secao_avisos
+    assert "\n- aviso omitido por linguagem de recomendação" in secao_avisos
+    assert "- PETR4: sem cotação, fora do cálculo dos pesos" in secao_avisos
+    assert "compre já" not in texto
+    assert achar_recomendacao(texto) == []
 
 
 # cobre: 2026-11-16-carteira-diagnostico CA7

@@ -7,15 +7,17 @@ antes de entrar no relatório, porque o pipeline pode trazer trecho de notícia 
 
 from fluxo_carteira.a2a_b3 import ResultadoAnalise
 from fluxo_carteira.linguagem import achar_recomendacao
-from fluxo_carteira.modelos import Carteira
+from fluxo_carteira.modelos import TICKER_B3, Carteira
 from fluxo_carteira.pesos import SEM_SETOR, ResultadoAtivos, ResultadoSetores
 
 ROTULO = "[Diagnóstico da Carteira]"
 AVISO_FIXO = (
-    "Este texto é um diagnóstico dos pesos e dos limites declarados pelo investidor e das análises de cada ação. "
+    "Este texto é um diagnóstico dos pesos e dos limites declarados pelo investidor e das análises de cada ação, "
+    "geradas por um pipeline automatizado. A comparação com os limites descreve a carteira e não indica operação. "
     "Não é recomendação de compra, venda ou manutenção de valor mobiliário."
 )
 OMITIDO = "texto omitido: o relatório do pipeline traz linguagem de recomendação"
+AVISO_OMITIDO = "aviso omitido por linguagem de recomendação"
 
 SEM_DADO = "sem dado"
 NAO_DECLARADO = "não declarado"
@@ -78,7 +80,7 @@ def _secao_ativos(carteira: Carteira, ativos: ResultadoAtivos) -> str:
     )
     rodape = (
         f"Valor total considerado: {_valor(ativos.total)}. "
-        f"Limite por ativo: {_limite(carteira.perfil.limite_ativo_pct)}."
+        f"Limite declarado por ativo: {_limite(carteira.perfil.limite_ativo_pct)}."
     )
     return f"## Pesos por ativo\n\n{tabela}\n\n{rodape}"
 
@@ -111,7 +113,7 @@ def _secao_setores(carteira: Carteira, setores: ResultadoSetores) -> str:
         [
             "## Pesos por setor",
             corpo,
-            f"Limite por setor: {_limite(carteira.perfil.limite_setor_pct)}.",
+            f"Limite declarado por setor: {_limite(carteira.perfil.limite_setor_pct)}.",
         ]
     )
 
@@ -170,6 +172,16 @@ def _secao_analises(
     return "\n\n".join(paragrafos), avisos_omissao
 
 
+def _aviso_limpo(aviso: str) -> str:
+    """O aviso como veio, ou a frase de omissão, que mantém o ticker para o investidor saber qual ativo foi."""
+    if not achar_recomendacao(aviso):
+        return aviso
+    ticker, separador, _ = aviso.partition(": ")
+    if separador and TICKER_B3.match(ticker):
+        return f"{ticker}: {AVISO_OMITIDO}"
+    return AVISO_OMITIDO
+
+
 def montar_relatorio(
     carteira: Carteira,
     ativos: ResultadoAtivos,
@@ -179,7 +191,10 @@ def montar_relatorio(
 ) -> str:
     """Texto do relatório da carteira, com o rótulo, o aviso fixo e as três seções."""
     secao_analises, avisos_omissao = _secao_analises(carteira, analises)
-    todos_avisos = list(dict.fromkeys([*avisos, *ativos.avisos, *setores.avisos, *avisos_omissao]))
+    # Avisos trazem texto de fora (erro do pipeline e do MCP). Cada um é checado sozinho
+    # para que só o contaminado seja omitido e os outros fiquem.
+    brutos = [*avisos, *ativos.avisos, *setores.avisos, *avisos_omissao]
+    todos_avisos = list(dict.fromkeys(_aviso_limpo(aviso) for aviso in brutos))
     secao_avisos = "\n".join(f"- {aviso}" for aviso in todos_avisos) or "Nenhum aviso."
     paragrafos = [
         ROTULO,
