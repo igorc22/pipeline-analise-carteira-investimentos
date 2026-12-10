@@ -2,7 +2,7 @@
 from pathlib import Path
 
 import pytest
-from dados import COTACOES, SETORES, cotacoes_concentradas
+from dados import COTACOES, SETOR_CONCENTRADO, SETORES, cotacoes_concentradas
 
 from fluxo_carteira.leitor import ler_carteira
 from fluxo_carteira.pesos import SEM_SETOR, peso_por_ativo, peso_por_setor
@@ -36,15 +36,15 @@ def test_peso_por_setor_agrupa_pelo_setor_e_respeita_o_limite(carteira):
     resultado = peso_por_setor(carteira.posicoes, COTACOES, SETORES, carteira.perfil.limite_setor_pct)
     grupos = {g.setor: g for g in resultado.grupos}
     assert sum(g.peso_pct for g in resultado.grupos) == pytest.approx(100.0)
-    assert set(grupos["Financeiro"].tickers) == {"ITUB4", "B3SA3"}
-    assert grupos["Financeiro"].peso_pct == pytest.approx(17.0, abs=0.1)
+    assert set(grupos[SETOR_CONCENTRADO].tickers) == {"ITUB4", "B3SA3"}
+    assert grupos[SETOR_CONCENTRADO].peso_pct == pytest.approx(17.0, abs=0.1)
     assert all(g.peso_pct <= 30.0 for g in resultado.grupos)
     assert not any(g.acima_do_limite for g in resultado.grupos)
 
 
 def test_variante_concentrada_passa_do_limite_por_setor(carteira):
     resultado = peso_por_setor(carteira.posicoes, cotacoes_concentradas(), SETORES, 30.0)
-    financeiro = next(g for g in resultado.grupos if g.setor == "Financeiro")
+    financeiro = next(g for g in resultado.grupos if g.setor == SETOR_CONCENTRADO)
     assert financeiro.peso_pct > 30.0
     assert financeiro.acima_do_limite is True
     assert financeiro.folga_pct < 0
@@ -82,7 +82,7 @@ def test_sem_cotacao_fica_fora_do_peso_por_setor(carteira):
     cotacoes = {**COTACOES, "ITUB4": None}
     resultado = peso_por_setor(carteira.posicoes, cotacoes, SETORES, 30.0)
     assert any("ITUB4" in aviso for aviso in resultado.avisos)
-    financeiro = next(g for g in resultado.grupos if g.setor == "Financeiro")
+    financeiro = next(g for g in resultado.grupos if g.setor == SETOR_CONCENTRADO)
     assert financeiro.tickers == ["B3SA3"]
 
 

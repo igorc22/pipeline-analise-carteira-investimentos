@@ -1,4 +1,7 @@
-"""Dados fictícios dos testes da carteira. As cotações e os setores são inventados."""
+"""Dados dos testes da carteira. As cotações são inventadas; os setores são os reais do MCP B3."""
+
+import json
+from pathlib import Path
 
 COTACOES = {
     "ITUB4": 35.00, "VALE3": 65.00, "PETR4": 38.00, "WEGE3": 40.00, "ABEV3": 13.00,
@@ -6,16 +9,15 @@ COTACOES = {
     "B3SA3": 11.00, "TOTS3": 30.00,
 }  # fmt: skip
 
-# O que se espera de cada papel, e não o que o MCP devolve (ver a decisão do peso por setor).
+# Setor de cada papel, como o MCP B3 devolveu em 2026-12-08 (scripts/gravar_setores.py).
 SETORES = {
-    "ITUB4": "Financeiro", "B3SA3": "Financeiro",
-    "EGIE3": "Utilidade Pública", "SBSP3": "Utilidade Pública",
-    "VALE3": "Mineração", "PETR4": "Petróleo", "WEGE3": "Bens de Capital",
-    "ABEV3": "Bebidas", "RADL3": "Varejo Farmacêutico", "VIVT3": "Telecomunicações",
-    "SUZB3": "Papel e Celulose", "TOTS3": "Tecnologia",
-}  # fmt: skip
+    ticker: campos["setor"]
+    for ticker, campos in json.loads((Path(__file__).parent / "fixtures" / "setores_exemplo.json").read_text(encoding="utf-8"))["setores"].items()
+}
+
+SETOR_CONCENTRADO = "Serviços Financeiros"
 
 
 def cotacoes_concentradas() -> dict[str, float]:
-    """Financeiro valendo 2,5 vezes mais: estoura o limite por ativo e o por setor."""
-    return {t: (c * 2.5 if SETORES[t] == "Financeiro" else c) for t, c in COTACOES.items()}
+    """Serviços Financeiros valendo 2,5 vezes mais: estoura o limite por ativo e o por setor."""
+    return {t: (c * 2.5 if SETORES[t] == SETOR_CONCENTRADO else c) for t, c in COTACOES.items()}

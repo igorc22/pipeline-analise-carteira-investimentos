@@ -51,13 +51,68 @@ Pronto quando os resultados estiverem anotados neste plano.
 - Cliente A2A com o `a2a-sdk` na versão do servidor, apontado para `LITELLM_BASE_URL/a2a/pipeline-b3-mcp`. Ele manda um ticker, acompanha a tarefa e devolve o markdown e, se vier, o JSON. Recusa do agente, falha e timeout viram resultado tipado. Ele propaga o trace conforme o resultado da fase 0. Confere também se o cancelamento do A2A chega ao agente pelo gateway, porque estourar o timeout no cliente pode não parar o trabalho nem o gasto.
 - Um script grava o `setor` e o `subsetor` dos 12 tickers da carteira de exemplo num fixture, e um teste de contrato confere que nenhum vem vazio (`docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`).
 
-Pronto quando os testes cobrem sucesso, recusa, falha e timeout com um servidor falso no loopback, e `docker compose run --rm carteira` analisa `VALE3` pelo gateway, com o gasto aparecendo na chave virtual da carteira.
+Pronto quando os testes cobrem sucesso, recusa, falha e timeout com um servidor falso no loopback, e `docker compose run --rm carteira` analisa `VALE3` pelo gateway, com o gasto agrupado pela sessão da carteira no gateway.
+
+Feito em 2026-12-08, com `python -m fluxo_carteira analisar VALE3` (`src/fluxo_carteira/cli.py`): a imagem foi buildada pela primeira vez e a análise saiu pelo gateway, de dentro da `agentes-net`, com código de saída 0. O gateway registrou 37 linhas na sessão da carteira (10 chamadas de LLM, 13 de `list_tools`, 13 de tools do MCP e 1 envio A2A), num total de US$ 0,0143. O `x-litellm-session-id` da carteira chega às chamadas internas do agente, então o custo de cada análise se agrupa pela sessão. Mas essas chamadas são cobradas na chave do pipeline (`pipeline_inteligencia_b3`), e só o envio da mensagem cai na `carteira_b3`: o limite de US$ 2,00 da chave da carteira não limita o gasto das análises. Os 13 `list_tools` são o `list_tools` por chamada de tool do cliente MCP do pipeline, já conhecido.
+
+#### Fase 1, fatia 2: cliente MCP
+
+Escrita no nível do `implementador`. Feita pelo agente principal, por ora.
+
+Arquivos: `src/fluxo_carteira/mcp_b3.py`, `tests/test_mcp_b3.py` e `tests/servidor_mcp_falso.py` (servidor FastMCP no loopback, em thread, que guarda os cabeçalhos e os ids de sessão que viu). Dependência: `mcp>=1.30,<2`. Código a adaptar: `fluxo_financeiro/mcp_b3/cliente.py` do `pipeline-b3-mcp`, sem a ponte síncrona.
+
+Interface: `ErroMCP(Exception)` com `mensagem`, `retryable`, `ticker_nao_encontrado` e `ferramenta`. `RespostaMCP(dados, avisos)`, com `avisos` como lista de frases. `ClienteMCP(url, chave, prefixo, timeout_s)` com `async with cliente.sessao() as sessao` e `await sessao.chamar("get_stock_quote", {"ticker": "VALE3"})`. `cliente_do_ambiente()` lê `LITELLM_BASE_URL` (mais `/mcp/`), `LITELLM_API_KEY` e `CARTEIRA_MCP_TIMEOUT_S` (padrão 30), com o prefixo `b3_finance-`.
+
+Regras, cada uma com um teste:
+1. Uma sessão por `async with`: `initialize` uma vez, e várias chamadas reaproveitam. O servidor falso vê um só id de sessão para três chamadas.
+2. A chave vai em `Authorization: Bearer` e, sem chave, o cabeçalho não existe. Os cabeçalhos de `cabecalhos_de_rastreio()` são lidos ao abrir a sessão.
+3. A resposta usa `structuredContent`. Texto único vira JSON ou fica como texto, vários textos viram lista, e `{"result": [...]}` é desembrulhado.
+4. O envelope `{"dados": ..., "avisos": [...]}` (o de `get_company_profile`, conferido no commit `68bf314` do MCP B3) devolve `dados` limpo e cada aviso como "Fonte parcial: <fonte> (<causa>[, <detalhe>])."
+5. Resultado com `isError` e erro JSON-RPC viram `ErroMCP`. A frase perde o prefixo "Error executing tool ...: ", `retryable` vale verdadeiro quando o texto traz "Vale tentar de novo" e `ticker_nao_encontrado` quando traz "não encontrado" e "icker".
+6. Estourar `timeout_s` numa chamada levanta `TimeoutError`.
+7. Conexão recusada sobe como o erro do `httpx`, e não como `ExceptionGroup` do anyio.
+
+#### Fase 1, fatia 3: cliente A2A
+
+Escrita no nível do `implementador`. Feita pelo agente principal, por ora.
+
+Arquivos: `src/fluxo_carteira/a2a_b3.py`, `tests/test_a2a_b3.py` e `tests/servidor_a2a_falso.py` (servidor com o próprio `a2a-sdk` no loopback, que responde conforme o texto recebido e guarda os cabeçalhos). Dependência: `a2a-sdk==1.3.0`, a versão do servidor. Uma função nova em `src/fluxo_carteira/rastreio.py`: `cabecalhos_langsmith()`.
+
+Conferido em 2026-12-08, pelo gateway real e sem gasto (a recusa de dois tickers não chama modelo): o agente responde por `POST /a2a/pipeline-b3-mcp` em JSON-RPC do protocolo 1.0, e dois tickers voltam como tarefa em `TASK_STATE_REJECTED` com a frase "Envie um ticker por mensagem: encontrei VALE3, PETR4." O cartão do gateway traz `url` com `localhost:4000`, então o cliente não lê o cartão: monta um com `minimal_agent_card` apontado para `LITELLM_BASE_URL/a2a/<agente>`, para funcionar dentro e fora do Docker. O agente do vizinho não suporta cancelamento (`cancel` levanta `UnsupportedOperationError`, conferido em `servidor_a2a/executor.py`), então estourar o tempo no cliente não para o trabalho nem o gasto dele.
+
+Interface: `ResultadoAnalise(ticker, estado, markdown, relatorio, mensagem)`, com `estado` em `concluida`, `recusada`, `falhou`, `tempo_esgotado`, `erro_de_comunicacao` e `resposta_invalida`. `ClienteA2A(url_base, agente, chave, timeout_s)` usado com `async with`, e `await cliente.analisar("VALE3") -> ResultadoAnalise`, que não levanta exceção por falha de análise. `cliente_a2a_do_ambiente()` lê `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `CARTEIRA_AGENTE_A2A` (padrão `pipeline-b3-mcp`) e `CARTEIRA_TIMEOUT_ATIVO_S` (padrão 120).
+
+Regras, cada uma com um teste:
+1. Sucesso: tarefa concluída com o artefato `relatorio` devolve `markdown` (parte de texto) e `relatorio` (o campo `relatorio` da parte de dados), sem `mensagem`.
+2. Sem a parte JSON (o consolidador do pipeline falhou), `concluida` com `relatorio` vazio e o markdown.
+3. Recusa vira `recusada` com a frase do agente. Falha vira `falhou` com a frase. Tarefa concluída sem artefato, ou em estado que o cliente não trata, vira `resposta_invalida`.
+4. Estourar `timeout_s` vira `tempo_esgotado`, sem exceção, com o tempo na mensagem.
+5. Gateway fora do ar ou resposta HTTP de erro vira `erro_de_comunicacao`, com só o tipo do erro na mensagem, porque a mensagem de rede pode trazer a URL.
+6. A chave vai como `Bearer` e os cabeçalhos de `cabecalhos_de_rastreio()` entram em cada requisição.
+7. Dentro de uma execução do LangSmith, `langsmith-trace` e `baggage` seguem na requisição. Fora dela, não.
+
+#### Fase 1, fatia 4: setor dos ativos e fixture
+
+Escrita no nível do `implementador`. Feita pelo agente principal, por ora.
+
+Arquivos: `src/fluxo_carteira/setores.py` (busca, que o grafo da fase 3 reaproveita), `scripts/gravar_setores.py` (grava o fixture), `tests/fixtures/setores_exemplo.json` (gerado pelo script), `tests/test_setores.py` e `tests/test_setores_fixture.py`. Nenhuma dependência nova.
+
+Conferido em 2026-12-08, no commit `68bf314` do MCP B3: `get_company_profile` devolve `{"dados": {..., "setor", "subsetor"}, "avisos": [...]}`, com `setor` e `subsetor` da B3 em português e `None` quando a Brapi não trouxe. Chamar essa tool pelo gateway não gasta chamada de LLM, mas usa a Brapi.
+
+Interface: `SetorDoAtivo(ticker, setor, subsetor, avisos)`. `await buscar_setores(sessao, tickers) -> dict[str, SetorDoAtivo]`, em sequência numa sessão MCP só. `fixture_de(setores, gerado_em) -> dict` monta o JSON do fixture e levanta `ValueError` listando os tickers sem setor ou sem subsetor.
+
+Regras, cada uma com um teste:
+1. `buscar_setores` lê `setor` e `subsetor` de `dados`, e texto vazio vira `None`.
+2. Os avisos de fonte parcial da resposta vão para `avisos` do ativo.
+3. Ticker que o MCP recusa (`ErroMCP`) ou que estoura o tempo não derruba a busca: o ativo vem com `setor` `None` e um aviso com o ticker e a causa.
+4. `fixture_de` recusa a busca com algum ativo sem setor ou subsetor, e o script não grava arquivo nesse caso.
+5. O fixture gravado tem os 12 tickers de `carteiras/exemplo.yaml`, cada um com `setor` e `subsetor` não vazios (teste de contrato da decisão `docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`).
 
 ### Fase 2: posições e as duas primeiras regras
 
 Modelos Pydantic para posição (ticker, quantidade, preço médio), carteira e perfil do investidor, e um leitor de `carteiras/*.yaml` com validação de ticker no formato da B3.
 
-A carteira de exemplo (`carteiras/exemplo.yaml`, o único arquivo de carteira que o `.gitignore` deixa passar) tem 12 ações de empresas de setores diferentes, com pesos parecidos: ITUB4 (bancos), VALE3 (mineração), PETR4 (petróleo), WEGE3 (bens de capital), ABEV3 (bebidas), EGIE3 (energia elétrica), SBSP3 (saneamento), RADL3 (farmácias), VIVT3 (telecom), SUZB3 (papel e celulose), B3SA3 (bolsa) e TOTS3 (tecnologia). As ações foram escolhidas por atividade e liquidez, para servir de fixture, e o arquivo diz isso. Os setores acima são o que se espera, e não o que o MCP devolve. Pares no mesmo `setor` são esperados (dois bancos, duas empresas de utilidade pública), e a regra 2 agrupa pelo campo `setor`, como decidido em `docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`. PETR4 e SBSP3 também servem para testar uma restrição futura do tipo "sem estatais".
+A carteira de exemplo (`carteiras/exemplo.yaml`, o único arquivo de carteira que o `.gitignore` deixa passar) tem 12 ações de empresas de setores diferentes, com pesos parecidos: ITUB4 (bancos), VALE3 (mineração), PETR4 (petróleo), WEGE3 (bens de capital), ABEV3 (bebidas), EGIE3 (energia elétrica), SBSP3 (saneamento), RADL3 (farmácias), VIVT3 (telecom), SUZB3 (papel e celulose), B3SA3 (bolsa) e TOTS3 (tecnologia). As ações foram escolhidas por atividade e liquidez, para servir de fixture, e o arquivo diz isso. Os setores entre parênteses acima são o que se esperava. O que o MCP devolveu em 2026-12-08 está em `tests/fixtures/setores_exemplo.json`: oito setores, com quatro pares (Energia, Serviços Financeiros, Materiais Básicos e Consumo Não Cíclico). A regra 2 agrupa pelo campo `setor`, como decidido em `docs/decisoes/2026-12-07-peso-por-setor-usa-setor.md`. PETR4 e SBSP3 também servem para testar uma restrição futura do tipo "sem estatais".
 
 - Regra 1, peso por ativo: valor de mercado da posição (quantidade vezes `get_stock_quote`) dividido pelo valor total, comparado com o limite por ativo do perfil.
 - Regra 2, peso por setor: a mesma conta agrupada pelo setor de `get_company_profile`, comparada com o limite por setor do perfil.

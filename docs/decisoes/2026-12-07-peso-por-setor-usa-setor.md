@@ -22,6 +22,6 @@ A primeira versão do plano afirmava que o MCP B3 não devolvia setor e que a ca
 
 - Agrupar por `subsetor`: grupos pequenos demais para o limite por setor disparar.
 
-## Verificação pendente
+## Verificação feita
 
-Com a chave virtual da carteira já criada (2026-12-08), um script grava o `setor` e o `subsetor` dos 12 tickers da carteira de exemplo num fixture, e um teste de contrato confere que nenhum vem vazio. Se o dado real contrariar o motivo acima, a decisão volta para a spec.
+Em 2026-12-08, `scripts/gravar_setores.py` chamou `get_company_profile` pelo gateway para os 12 tickers da carteira de exemplo e gravou `tests/fixtures/setores_exemplo.json`. Os 12 vieram com `setor` e `subsetor`, e `tests/test_setores_fixture.py` confere isso. O dado real confirma o motivo da decisão: oito grupos de setor para 12 papéis, com quatro pares (Energia, Serviços Financeiros, Materiais Básicos e Consumo Não Cíclico), e o subsetor teria separado cada par. A B3 trata PETR4 e EGIE3 como Energia, e SBSP3 fica sozinha em Saneamento. Se o dado real contrariar o motivo, a decisão volta para a spec.
