@@ -1,0 +1,167 @@
+"""Janela de análises simultâneas do grafo, o servidor A2A falso com análises em paralelo e o grafo da carteira."""
+
+import asyncio
+
+import pytest
+from servidor_a2a_falso import AGENTE, ServidorA2AFalso
+from servidor_mcp_falso import ServidorMCPFalso
+
+from fluxo_carteira import relatorio
+from fluxo_carteira.a2a_b3 import ClienteA2A
+from fluxo_carteira.grafo import (
+    VARIAVEL_JANELA,
+    analises_simultaneas_do_ambiente,
+    diagnosticar,
+)
+from fluxo_carteira.mcp_b3 import ClienteMCP
+from fluxo_carteira.modelos import Carteira, PerfilInvestidor, Posicao
+from fluxo_carteira.rastreio import sessao_da_execucao
+from fluxo_carteira.relatorio import AVISO_FIXO
+
+
+@pytest.fixture(scope="module")
+def servidor_a2a():
+    with ServidorA2AFalso() as falso:
+        yield falso
+
+
+@pytest.fixture(scope="module")
+def servidor_mcp():
+    with ServidorMCPFalso() as falso:
+        yield falso
+
+
+def _carteira(*tickers, limite_ativo=None, limite_setor=None):
+    perfil = PerfilInvestidor(investidor_id="teste", limite_ativo_pct=limite_ativo, limite_setor_pct=limite_setor)
+    return Carteira(perfil=perfil, posicoes=[Posicao(ticker=t, quantidade=100) for t in tickers])
+
+
+async def _rodar(servidor_mcp, servidor_a2a, carteira, timeout_s=20.0, janela=12):
+    mcp = ClienteMCP(servidor_mcp.url, "sk-teste", "b3_finance-", 5.0)
+    async with ClienteA2A(servidor_a2a.url_base, AGENTE, "sk-teste", timeout_s) as a2a:
+        return await diagnosticar(carteira, mcp, a2a, janela)
+
+
+def test_janela_sem_variavel_vale_12(monkeypatch):
+    monkeypatch.delenv(VARIAVEL_JANELA, raising=False)
+    assert analises_simultaneas_do_ambiente() == 12
+
+
+def test_janela_le_o_valor_da_variavel(monkeypatch):
+    monkeypatch.setenv(VARIAVEL_JANELA, "3")
+    assert analises_simultaneas_do_ambiente() == 3
+
+
+@pytest.mark.parametrize("valor", ["0", "-1", "abc"])
+def test_janela_invalida_levanta_erro_com_o_nome_da_variavel(monkeypatch, valor):
+    monkeypatch.setenv(VARIAVEL_JANELA, valor)
+    with pytest.raises(ValueError, match=VARIAVEL_JANELA):
+        analises_simultaneas_do_ambiente()
+
+
+@pytest.mark.asyncio
+async def test_analises_em_paralelo_chegam_juntas_ao_agente(servidor_a2a):
+    async with ClienteA2A(servidor_a2a.url_base, AGENTE, "sk-teste", 20.0) as cliente:
+        resultados = await asyncio.gather(
+            cliente.analisar("DEMO3"), cliente.analisar("DEMO4"), cliente.analisar("DEMO5")
+        )
+    assert servidor_a2a.maximo_simultaneo >= 2
+    assert [resultado.estado for resultado in resultados] == ["concluida"] * 3
+
+
+@pytest.mark.asyncio
+async def test_semjson_conclui_sem_relatorio_em_json(servidor_a2a):
+    async with ClienteA2A(servidor_a2a.url_base, AGENTE, "sk-teste", 20.0) as cliente:
+        resultado = await cliente.analisar("SEMJ3")
+    assert resultado.estado == "concluida"
+    assert resultado.markdown
+    assert resultado.relatorio is None
+
+
+@pytest.mark.asyncio
+async def test_vazio_sem_artefato_vira_resposta_invalida(servidor_a2a):
+    async with ClienteA2A(servidor_a2a.url_base, AGENTE, "sk-teste", 20.0) as cliente:
+        resultado = await cliente.analisar("VAZI3")
+    assert resultado.estado == "resposta_invalida"
+
+
+# cobre: 2026-11-16-carteira-diagnostico CA5
+@pytest.mark.asyncio
+async def test_relatorio_traz_rotulo_aviso_fixo_e_analises(servidor_mcp, servidor_a2a):
+    texto = await _rodar(servidor_mcp, servidor_a2a, _carteira("VALE3", "ITUB4"))
+    assert texto.startswith("[Diagnóstico da Carteira]")
+    assert AVISO_FIXO in texto
+    assert "### VALE3" in texto
+    assert "### ITUB4" in texto
+    assert texto.count("Resumo: Resumo") == 2
+
+
+# cobre: 2026-11-16-carteira-diagnostico CA7
+@pytest.mark.asyncio
+async def test_falha_de_uma_acao_vira_aviso_e_nao_derruba_as_outras(servidor_mcp, servidor_a2a):
+    texto = await _rodar(servidor_mcp, servidor_a2a, _carteira("VALE3", "ITUB4", "FALH3"))
+    assert "### FALH3\n\nanálise indisponível: falhou" in texto
+    secao_avisos = texto.split("## Avisos", 1)[1]
+    assert "- FALH3: análise falhou: Erro ao analisar FALH3: RuntimeError" in secao_avisos
+    assert texto.count("Resumo: Resumo") == 2
+
+
+# cobre: 2026-11-16-carteira-diagnostico CA7
+@pytest.mark.asyncio
+async def test_tempo_esgotado_vira_aviso_com_o_ticker(servidor_mcp, servidor_a2a):
+    texto = await _rodar(servidor_mcp, servidor_a2a, _carteira("VALE3", "LENT3"), timeout_s=3.0)
+    assert "### LENT3\n\nanálise indisponível: tempo_esgotado" in texto
+    secao_avisos = texto.split("## Avisos", 1)[1]
+    assert any(linha.startswith("- LENT3: análise tempo_esgotado") for linha in secao_avisos.splitlines())
+    assert "Resumo: Resumo" in texto
+
+
+# cobre: 2026-11-16-carteira-diagnostico CA7
+@pytest.mark.asyncio
+async def test_ativo_sem_cotacao_sai_com_sem_dado_e_aviso(servidor_mcp, servidor_a2a):
+    texto = await _rodar(servidor_mcp, servidor_a2a, _carteira("VALE3", "ITUB4", "ERRO3"))
+    linha_erro = next(linha for linha in texto.splitlines() if linha.startswith("| ERRO3 |"))
+    assert "sem dado" in linha_erro
+    assert "sem cotação" in linha_erro
+    assert "ERRO3" in texto.split("## Avisos", 1)[1]
+    for ticker in ("VALE3", "ITUB4"):
+        linha = next(linha for linha in texto.splitlines() if linha.startswith(f"| {ticker} |"))
+        assert "50,0%" in linha
+
+
+@pytest.mark.asyncio
+async def test_janela_limita_analises_simultaneas(servidor_mcp, servidor_a2a):
+    tickers = ["DEMO3", "DEMO4", "DEMO5", "DEMO6", "DEMO7"]
+    servidor_a2a.maximo_simultaneo = 0
+    await _rodar(servidor_mcp, servidor_a2a, _carteira(*tickers), janela=2)
+    assert servidor_a2a.maximo_simultaneo <= 2
+
+    servidor_a2a.maximo_simultaneo = 0
+    await _rodar(servidor_mcp, servidor_a2a, _carteira(*tickers), janela=12)
+    assert servidor_a2a.maximo_simultaneo > 2
+
+
+# cobre: 2026-11-16-carteira-diagnostico CA7
+@pytest.mark.asyncio
+async def test_relatorio_e_montado_uma_vez_com_analise_sem_json(monkeypatch, servidor_mcp, servidor_a2a):
+    original = relatorio.montar_relatorio
+    chamadas = []
+
+    def embrulho(*args, **kwargs):
+        chamadas.append(args)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(relatorio, "montar_relatorio", embrulho)
+    texto = await _rodar(servidor_mcp, servidor_a2a, _carteira("VALE3", "SEMJ3"))
+    assert len(chamadas) == 1
+    assert "Resumo: Resumo" in texto
+    assert "Análise de SEMJ3" in texto
+
+
+@pytest.mark.asyncio
+async def test_sessao_do_chamador_vai_no_cabecalho_de_cada_analise(servidor_mcp, servidor_a2a):
+    servidor_a2a.cabecalhos.clear()
+    with sessao_da_execucao("carteira-teste-1"):
+        await _rodar(servidor_mcp, servidor_a2a, _carteira("VALE3", "ITUB4"))
+    assert servidor_a2a.cabecalhos
+    assert all(cabecalhos.get("x-litellm-session-id") == "carteira-teste-1" for cabecalhos in servidor_a2a.cabecalhos)
