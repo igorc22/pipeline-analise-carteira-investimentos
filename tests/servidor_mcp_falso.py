@@ -55,7 +55,9 @@ class ServidorMCPFalso:
 
         @mcp.tool(name="b3_finance-get_stock_quote")
         def cotacao(ticker: str) -> dict:
-            return {"ticker": ticker, "preco": 10.5}
+            if ticker == "ERRO3":
+                raise ValueError("Ticker ERRO3 não encontrado. Tentar de novo não adianta.")
+            return {"ticker": ticker, "preco_atual": 10.5}
 
         @mcp.tool(name="b3_finance-get_historical_prices")
         def historico(ticker: str) -> list[dict]:
