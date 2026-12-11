@@ -256,15 +256,17 @@ Números históricos do último ano, calculados para uma carteira hipotética qu
 | VaR 95% de um dia (histórico) | -2,0% (R$ 200,00 sobre o valor considerado) |
 | Maior queda no período | -3,5% |
 | Beta contra o IBOV | 0,75 |
-| Retorno hipotético com os pesos de hoje | 4,7% |
+| Retorno hipotético com os pesos de hoje, com proventos | 4,7% |
 
 No mesmo período, o IBOV variou 4,1% e o CDI acumulou 1,5%.
 
-Correlação média entre os pares: 0,43.
+Correlação média entre os pares: 0,43. Os pares de correlação mais alta:
 
 | Par | Correlação |
 | :--- | ---: |
 | VALE3 e ITUB4 | 0,43 |
+
+Contribuição ao risco: a parte da volatilidade da carteira hipotética que vem de cada ativo, considerando o peso e a correlação com os outros. As contribuições somam 100%.
 
 | Ativo | Peso considerado | Contribuição ao risco |
 | :--- | ---: | ---: |
@@ -274,7 +276,7 @@ Correlação média entre os pares: 0,43.
 Período: 30 pregões, de 01/01/2026 a 31/01/2026, com 2 ativos.
 ```
 
-Revisão do `revisor-regulatorio` em 2026-12-10, aplicada pelo principal depois da fatia: o aviso histórico passou a dizer que a carteira é hipotética e que os números não são o resultado obtido pelo investidor; o retorno virou "Retorno hipotético com os pesos de hoje"; o IBOV e o CDI saíram da tabela para uma frase própria ("No mesmo período, o IBOV variou ... e o CDI acumulou ...", ou "ficou sem dado"), para não virarem régua de desempenho; o VaR virou "VaR 95% de um dia (histórico)", com o valor "sobre o valor considerado" no lugar de "perda de"; a frase sem risco virou "Risco, correlação, IBOV e CDI do período: sem dado (ver os avisos)."; e, com `peso_excluido_pct > 0`, a linha do período ganha "Os ativos fora do cálculo somam X% da carteira, e os pesos dos outros foram reescalados para somar 100%." O bloco acima já está na forma revisada.
+Revisão do `revisor-regulatorio` em 2026-12-10, aplicada pelo principal depois da fatia: o aviso histórico passou a dizer que a carteira é hipotética e que os números não são o resultado obtido pelo investidor; o retorno virou "Retorno hipotético com os pesos de hoje"; o IBOV e o CDI saíram da tabela para uma frase própria ("No mesmo período, o IBOV variou ... e o CDI acumulou ...", ou "ficou sem dado"), para não virarem régua de desempenho; o VaR virou "VaR 95% de um dia (histórico)", com o valor "sobre o valor considerado" no lugar de "perda de"; a frase sem risco virou "Risco, correlação, IBOV e CDI do período: sem dado (ver os avisos)."; e, com `peso_excluido_pct > 0`, a linha do período ganha "Os ativos fora do cálculo somam X% da carteira, e os pesos dos outros foram reescalados para somar 100%." Na revisão do relatório real da C6, o revisor pediu mais três coisas, também aplicadas: "com proventos" no rótulo do retorno (o `history` do yfinance 1.8.0 usa `auto_adjust=True`, e o MCP não muda isso), a frase "Os pares de correlação mais alta:" antes da tabela de pares e a frase `CONTRIBUICAO_EXPLICADA` antes da tabela de contribuição, para uma contribuição maior que o peso não parecer excesso a corrigir. O bloco acima já está na forma revisada.
 
 Outros testes:
 

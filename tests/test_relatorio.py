@@ -31,15 +31,17 @@ Números históricos do último ano, calculados para uma carteira hipotética qu
 | VaR 95% de um dia (histórico) | -2,0% (R$ 200,00 sobre o valor considerado) |
 | Maior queda no período | -3,5% |
 | Beta contra o IBOV | 0,75 |
-| Retorno hipotético com os pesos de hoje | 4,7% |
+| Retorno hipotético com os pesos de hoje, com proventos | 4,7% |
 
 No mesmo período, o IBOV variou 4,1% e o CDI acumulou 1,5%.
 
-Correlação média entre os pares: 0,43.
+Correlação média entre os pares: 0,43. Os pares de correlação mais alta:
 
 | Par | Correlação |
 | :--- | ---: |
 | VALE3 e ITUB4 | 0,43 |
+
+Contribuição ao risco: a parte da volatilidade da carteira hipotética que vem de cada ativo, considerando o peso e a correlação com os outros. As contribuições somam 100%.
 
 | Ativo | Peso considerado | Contribuição ao risco |
 | :--- | ---: | ---: |
@@ -271,7 +273,7 @@ def test_beta_e_cdi_none_viram_sem_dado():
     assert "| Beta contra o IBOV | sem dado |" in texto
     assert "No mesmo período, o IBOV ficou sem dado e o CDI ficou sem dado." in texto
     assert "| Volatilidade anual | 26,6% |" in texto
-    assert "| Retorno hipotético com os pesos de hoje | 4,7% |" in texto
+    assert "| Retorno hipotético com os pesos de hoje, com proventos | 4,7% |" in texto
 
 
 # cobre: 2026-12-09-metricas-da-carteira CA6

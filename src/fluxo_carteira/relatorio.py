@@ -22,6 +22,11 @@ AVISO_HISTORICO = (
     "durante todo o período indicado abaixo. Não são o resultado que o investidor obteve e não indicam "
     "resultado futuro."
 )
+# Sem a explicação, uma contribuição bem maior que o peso parece excesso a corrigir.
+CONTRIBUICAO_EXPLICADA = (
+    "Contribuição ao risco: a parte da volatilidade da carteira hipotética que vem de cada ativo, "
+    "considerando o peso e a correlação com os outros. As contribuições somam 100%."
+)
 OMITIDO = "texto omitido: o relatório do pipeline traz linguagem de recomendação"
 AVISO_OMITIDO = "aviso omitido por linguagem de recomendação"
 
@@ -214,7 +219,8 @@ def _secao_medidas(risco: RiscoDaCarteira) -> str:
             ["VaR 95% de um dia (histórico)", var],
             ["Maior queda no período", _peso(risco.drawdown_max_pct)],
             ["Beta contra o IBOV", _numero_ou_sem_dado(risco.beta, 2)],
-            ["Retorno hipotético com os pesos de hoje", _peso(risco.retorno_carteira_pct)],
+            # O fechamento do MCP B3 vem ajustado (yfinance com auto_adjust), então o retorno já inclui proventos.
+            ["Retorno hipotético com os pesos de hoje, com proventos", _peso(risco.retorno_carteira_pct)],
         ],
     )
 
@@ -242,6 +248,7 @@ def _secao_correlacao(risco: RiscoDaCarteira) -> str:
     )
     partes = [media]
     if risco.pares_mais_correlacionados:
+        partes[0] += " Os pares de correlação mais alta:"
         partes.append(
             _tabela(
                 ["Par", "Correlação"],
@@ -263,6 +270,7 @@ def _secao_risco(risco: RiscoDaCarteira) -> str:
         _secao_correlacao(risco),
     ]
     if risco.contribuicao_pct:
+        partes.append(CONTRIBUICAO_EXPLICADA)
         partes.append(
             _tabela(
                 ["Ativo", "Peso considerado", "Contribuição ao risco"],
