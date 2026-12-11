@@ -34,7 +34,7 @@ Este plano é o mapa das fases. Cada fase ganha o próprio plano detalhado, com 
 Sem código na carteira, com curl, um script curto e o agente que já existe. O resultado muda a configuração do gateway e a fase 3, então vem antes.
 
 - Limite de requisições. O mapa de modelos do LiteLLM registra `rpm: 15` para o `gemini-3.5-flash-lite`, mas a análise de 19/11 fez cerca de 24 chamadas por minuto sem nenhum retry (`attempted_retries: 0`). O teste roda 3 análises ao mesmo tempo pelo A2A e procura 429, retries e fallbacks nas linhas do spend log. Vale conferir também o limite da chave no Google AI Studio.
-- Trace do LangSmith através do gateway. Um script abre um run com `@traceable`, chama `/a2a/pipeline-b3-mcp` com o header `langsmith-trace` desse run e confere no LangSmith se a execução do pipeline aparece como filha. O servidor do pipeline já lê `langsmith-trace` e `baggage`. Falta saber se o gateway repassa esses headers. Se não repassar, o vínculo fica só pelo `x-litellm-trace-id`, que já funciona para o custo.
+- Trace do LangSmith através do gateway. Um script abre um run com `@traceable`, chama `/a2a/pipeline-b3-mcp` com o header `langsmith-trace` desse run e confere no LangSmith se a execução do pipeline aparece como filha. O servidor do pipeline já lê `langsmith-trace` e `baggage`. Falta saber se o gateway repassa esses headers. Se não repassar, o vínculo fica só pelo `x-litellm-trace-id`, que já funciona para o custo. Respondido em 2026-12-09: com o nome normal, não repassa; com o prefixo `x-a2a-pipeline-b3-mcp-`, repassa (`docs/decisoes/2026-12-09-trace-da-carteira-no-langsmith.md`).
 
 Decisão que sai daqui, de configuração do Igor no gateway: hoje o fallback de `gemini-flash` vai para o `claude-sonnet`, e um pico de 429 mandaria o excedente para o modelo mais caro sem erro visível. As opções são trocar o destino por um modelo barato (outro Gemini leve ou o Haiku) ou pôr dois deployments sob o mesmo alias, cada um com o seu `rpm`, para o gateway repartir as chamadas antes do 429.
 
@@ -89,7 +89,7 @@ Regras, cada uma com um teste:
 4. Estourar `timeout_s` vira `tempo_esgotado`, sem exceção, com o tempo na mensagem.
 5. Gateway fora do ar ou resposta HTTP de erro vira `erro_de_comunicacao`, com só o tipo do erro na mensagem, porque a mensagem de rede pode trazer a URL.
 6. A chave vai como `Bearer` e os cabeçalhos de `cabecalhos_de_rastreio()` entram em cada requisição.
-7. Dentro de uma execução do LangSmith, `langsmith-trace` e `baggage` seguem na requisição. Fora dela, não.
+7. Dentro de uma execução do LangSmith, `langsmith-trace` e `baggage` seguem na requisição. Fora dela, não. Substituída em 2026-12-09 por `docs/decisoes/2026-12-09-trace-da-carteira-no-langsmith.md`: os dois vão com o prefixo `x-a2a-<agente>-`, porque sem ele o gateway os descarta.
 
 #### Fase 1, fatia 4: setor dos ativos e fixture
 
