@@ -41,7 +41,7 @@ Acrescentar ao `[Diagnóstico da Carteira]` uma seção de concentração e risc
 
 Cada critério fica como pendente até existir o teste que o cobre. Quando o teste entra, a marca sai e o teste cita o critério.
 
-1. Pendente. A concentração da carteira de exemplo, com as cotações dos testes, dá número efetivo de posições entre 11 e 12, e a variante concentrada dá um número menor. Os cinco maiores pesos somam o valor calculado à mão.
+1. A concentração da carteira de exemplo, com as cotações dos testes, dá número efetivo de posições entre 11 e 12, e a variante concentrada dá um número menor. Os cinco maiores pesos somam o valor calculado à mão.
 2. Pendente. Com séries sintéticas de retorno conhecido, a volatilidade anual, o VaR 95% e o drawdown máximo batem com o cálculo à mão, com tolerância de arredondamento.
 3. Pendente. As contribuições ao risco somam 100%. Numa carteira de um ativo só, ele responde por 100%. Dois ativos com a mesma série e o mesmo peso dividem 50% e 50%.
 4. Pendente. A correlação de uma série com ela mesma é 1, e com a série invertida é -1. Os cinco pares saem em ordem decrescente de correlação.
