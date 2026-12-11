@@ -1,6 +1,6 @@
 # Spec: métricas de concentração e risco da carteira
 
-Status: aprovada (aval do Igor em 2026-12-09)
+Status: implementada (2026-12-10)
 Data: 2026-12-09
 Plano: `docs/planos/2026-12-09-fase-4-metricas.md`
 
@@ -49,7 +49,7 @@ Cada critério fica como pendente até existir o teste que o cobre. Quando o tes
 6. Um ativo sem histórico ou com histórico curto fica fora dos blocos de risco, com aviso que traz o ticker e o peso excluído, e os outros ativos seguem. Com menos de 30 datas em comum, os blocos de risco saem como "sem dado", com aviso, e a concentração sai.
 7. Com o IBOV ou o CDI indisponível num teste com servidor MCP falso, só o número que depende dele sai como "sem dado", com aviso, e o resto da seção sai completo.
 8. O relatório traz a seção de concentração e risco com a frase fixa de que os números são históricos, e o detector de linguagem de recomendação não acha nada no texto.
-9. Pendente. Uma execução real da carteira de exemplo dentro do container traz a seção completa, com os 12 ativos, o IBOV e o CDI.
+9. Uma execução real da carteira de exemplo dentro do container traz a seção completa, com os 12 ativos, o IBOV e o CDI.
 
 ## Decisões e suposições
 

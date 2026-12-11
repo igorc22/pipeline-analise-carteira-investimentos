@@ -6,9 +6,9 @@ Este arquivo orienta agentes de código (Claude Code, Codex, Cursor e similares)
 
 Orquestrador de carteira do ecossistema B3. Ele recebe as posições de uma carteira de 10 a 15 ações, pede a análise de cada ação ao pipeline de inteligência financeira por A2A, através do gateway LiteLLM, e escreve um relatório rotulado `[Diagnóstico da Carteira]`. O perfil do investidor, a conversa em andamento e o histórico de diagnósticos ficam em três camadas de memória no Postgres do gateway.
 
-Estado atual: setup e fases 1, 2 e 3 feitos. O pacote `src/fluxo_carteira` lê a carteira, fala com o gateway por LLM, MCP e A2A, roda o grafo LangGraph (`grafo.py`) e monta o relatório em código, sem LLM (`relatorio.py`). `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` faz o diagnóstico inteiro, com 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`), e rodou dentro do container em 2026-12-09. Não há `Makefile`. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
+Estado atual: setup e fases 1 a 4 feitos. O pacote `src/fluxo_carteira` lê a carteira, fala com o gateway por LLM, MCP e A2A, roda o grafo LangGraph (`grafo.py`), calcula a concentração e o risco da carteira sobre um ano de fechamentos, contra o IBOV e o CDI (`metricas.py`), e monta o relatório em código, sem LLM (`relatorio.py`). `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` faz o diagnóstico inteiro, com 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`), e rodou dentro do container em 2026-12-09. Não há `Makefile`. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
 
-O desenvolvimento é guiado por especificação. A spec fica em `docs/specs/`, o plano em `docs/planos/` (o das fases é `docs/planos/2026-11-16-fases-da-carteira.md`) e cada decisão em `docs/decisoes/`. Spec e plano levam no cabeçalho o status (rascunho, aprovada, implementada ou substituída), a data e a spec de origem, e plano só começa com a spec aprovada. Escreva esses documentos nessas pastas, em português, e não em pasta de plugin ou de ferramenta. Duas regras de carteira estão decididas: o peso de cada posição e o peso de cada setor, comparados com os limites que o investidor declarou no perfil. As outras métricas do nível da carteira (risco, correlação, alocação) ainda estão no estudo do Igor, então não implemente nenhuma por conta própria.
+O desenvolvimento é guiado por especificação. A spec fica em `docs/specs/`, o plano em `docs/planos/` (o das fases é `docs/planos/2026-11-16-fases-da-carteira.md`) e cada decisão em `docs/decisoes/`. Spec e plano levam no cabeçalho o status (rascunho, aprovada, implementada ou substituída), a data e a spec de origem, e plano só começa com a spec aprovada. Escreva esses documentos nessas pastas, em português, e não em pasta de plugin ou de ferramenta. As regras de carteira decididas são o peso de cada posição e de cada setor, comparados com os limites que o investidor declarou no perfil, e as métricas da fase 4 (`docs/specs/2026-12-09-metricas-da-carteira.md`): concentração, risco, correlação, contribuição ao risco e comparação com o IBOV e o CDI. A distância até uma alocação-alvo ainda não foi decidida, então não a implemente por conta própria, nem outra métrica fora dessa spec.
 
 ## Vizinhos
 
@@ -18,7 +18,7 @@ Este repositório não importa código de nenhum outro. Ele conversa com os vizi
 | :--- | :--- | :--- | :--- |
 | Gateway LiteLLM (`litellm`) | `http://litellm:4000` | `http://localhost:4000` | chat e embeddings pelos aliases `gemini-flash`, `gemini-pro`, `claude-sonnet` e `embedding` |
 | Pipeline B3 por A2A, pelo gateway (agente `pipeline-b3-mcp`) | `http://litellm:4000/a2a/pipeline-b3-mcp` | `http://localhost:4000/a2a/pipeline-b3-mcp` | análise de uma ação, com relatório em markdown e em JSON |
-| MCP B3 (`mcp-server-b3-finance`), pelo gateway | `http://litellm:4000/mcp/`, tools `b3_finance-*` | `http://localhost:4000/mcp/` | cotação, histórico de preços e setor das posições, com a chave virtual liberando só as tools de leitura |
+| MCP B3 (`mcp-server-b3-finance`), pelo gateway | `http://litellm:4000/mcp/`, tools `b3_finance-*` | `http://localhost:4000/mcp/` | cotação, setor e um ano de fechamentos das posições, do IBOV e do CDI diário, com a chave virtual liberando só `get_stock_quote`, `get_company_profile`, `get_historical_prices` e `get_cdi_history` |
 | Postgres com pgvector (compose do `litellm`) | ainda fora da rede | sem porta publicada | banco `agentes`, reservado à memória e ao RAG, se o estudo de memória escolher usá-lo |
 
 O que vale saber de cada contrato antes de escrever um cliente:
@@ -29,7 +29,7 @@ O que vale saber de cada contrato antes de escrever um cliente:
 - O servidor A2A lê os cabeçalhos `langsmith-trace` e `baggage` para ligar a execução dele ao trace de quem chamou, e guarda o `x-litellm-trace-id` nos metadados. O gateway descarta o `langsmith-trace` e o `baggage` com o nome normal e repassa os dois quando chegam com o prefixo `x-a2a-pipeline-b3-mcp-`, que ele tira antes de entregar (`docs/decisoes/2026-12-09-trace-da-carteira-no-langsmith.md`).
 - O MCP devolve erro estruturado, com `causa` e `retryable`, e algumas tools respondem `{"dados": ..., "avisos": [...]}`. Aviso de fonte parcial tem de chegar ao relatório da carteira.
 - O nome de cada tool MCP ganha o prefixo do servidor cadastrado no gateway (`b3_finance-get_stock_quote`), e a chave virtual define quais tools a carteira enxerga.
-- O setor da ação vem de `get_company_profile` do MCP B3 (campos `setor` e `subsetor`, da Brapi), que o servidor já tem entre as 11 tools. A carteira não mantém tabela própria de setores e não pede campo novo ao MCP para isso.
+- O setor da ação vem de `get_company_profile` do MCP B3 (campos `setor` e `subsetor`, da Brapi), que o servidor já tem entre as 12 tools. A carteira não mantém tabela própria de setores e não pede campo novo ao MCP para isso.
 - O JSON do relatório do pipeline (`RelatorioFinal`) traz `resumo`, `indicadores` (textos no formato `Nome: valor`), `contexto`, `riscos`, `limitacoes` e `diagnostico`. Não traz preço, setor nem métrica de risco como campo. A carteira lê cotação, histórico e setor do MCP B3 pelo gateway.
 - O Postgres do compose do `litellm` só existe na rede privada daquele compose. Se a memória for usar esse banco, colocá-lo na `agentes-net` e criar usuário e schema são mudanças naquele repositório, que é decisão do Igor.
 
@@ -92,6 +92,8 @@ pipeline-analise-carteira-investimentos/
 │   ├── llm.py, mcp_b3.py, a2a_b3.py, rastreio.py   # clientes do gateway e rastreio da sessão
 │   ├── cotacoes.py, setores.py   # cotação e setor pelo MCP B3
 │   ├── pesos.py             # peso por ativo e por setor, funções puras
+│   ├── historicos.py        # um ano de fechamentos, o IBOV e o CDI diário pelo MCP B3
+│   ├── metricas.py          # concentração, risco, correlação, contribuição e beta, funções puras
 │   ├── grafo.py             # grafo LangGraph: coleta, análises em paralelo, pesos e relatório
 │   ├── relatorio.py         # relatório em função pura, com o detector nos textos de fora
 │   └── linguagem.py         # detector de linguagem de recomendação

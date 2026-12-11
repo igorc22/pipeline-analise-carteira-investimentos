@@ -1,6 +1,6 @@
 # Plano: fase 4, métricas de concentração e risco da carteira
 
-Status: aprovada (aval do Igor em 2026-12-09)
+Status: implementada (2026-12-10)
 Data: 2026-12-09
 Spec de origem: `docs/specs/2026-12-09-metricas-da-carteira.md` (critérios 1 a 9)
 
