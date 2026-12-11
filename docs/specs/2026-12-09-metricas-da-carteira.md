@@ -42,11 +42,11 @@ Acrescentar ao `[Diagnóstico da Carteira]` uma seção de concentração e risc
 Cada critério fica como pendente até existir o teste que o cobre. Quando o teste entra, a marca sai e o teste cita o critério.
 
 1. A concentração da carteira de exemplo, com as cotações dos testes, dá número efetivo de posições entre 11 e 12, e a variante concentrada dá um número menor. Os cinco maiores pesos somam o valor calculado à mão.
-2. Pendente. Com séries sintéticas de retorno conhecido, a volatilidade anual, o VaR 95% e o drawdown máximo batem com o cálculo à mão, com tolerância de arredondamento.
-3. Pendente. As contribuições ao risco somam 100%. Numa carteira de um ativo só, ele responde por 100%. Dois ativos com a mesma série e o mesmo peso dividem 50% e 50%.
-4. Pendente. A correlação de uma série com ela mesma é 1, e com a série invertida é -1. Os cinco pares saem em ordem decrescente de correlação.
-5. Pendente. Uma carteira com a mesma série do IBOV tem beta 1 e o mesmo retorno acumulado do IBOV. O CDI acumulado de uma série constante bate com o juro composto calculado à mão.
-6. Pendente. Um ativo sem histórico ou com histórico curto fica fora dos blocos de risco, com aviso que traz o ticker e o peso excluído, e os outros ativos seguem. Com menos de 30 datas em comum, os blocos de risco saem como "sem dado", com aviso, e a concentração sai.
+2. Com séries sintéticas de retorno conhecido, a volatilidade anual, o VaR 95% e o drawdown máximo batem com o cálculo à mão, com tolerância de arredondamento.
+3. As contribuições ao risco somam 100%. Numa carteira de um ativo só, ele responde por 100%. Dois ativos com a mesma série e o mesmo peso dividem 50% e 50%.
+4. A correlação de uma série com ela mesma é 1, e com a série invertida é -1. Os cinco pares saem em ordem decrescente de correlação.
+5. Uma carteira com a mesma série do IBOV tem beta 1 e o mesmo retorno acumulado do IBOV. O CDI acumulado de uma série constante bate com o juro composto calculado à mão.
+6. Um ativo sem histórico ou com histórico curto fica fora dos blocos de risco, com aviso que traz o ticker e o peso excluído, e os outros ativos seguem. Com menos de 30 datas em comum, os blocos de risco saem como "sem dado", com aviso, e a concentração sai.
 7. Pendente. Com o IBOV ou o CDI indisponível num teste com servidor MCP falso, só o número que depende dele sai como "sem dado", com aviso, e o resto da seção sai completo.
 8. Pendente. O relatório traz a seção de concentração e risco com a frase fixa de que os números são históricos, e o detector de linguagem de recomendação não acha nada no texto.
 9. Pendente. Uma execução real da carteira de exemplo dentro do container traz a seção completa, com os 12 ativos, o IBOV e o CDI.
