@@ -1,9 +1,15 @@
 import pytest
+from langsmith.run_helpers import is_traceable_function
 from servidor_a2a_falso import AGENTE, ServidorA2AFalso
 from servidor_mcp_falso import ServidorMCPFalso
 
+from fluxo_carteira import cli
 from fluxo_carteira.cli import despachar
 from fluxo_carteira.mcp_b3 import ClienteMCP
+
+
+def test_analisar_abre_um_run_no_langsmith():
+    assert is_traceable_function(cli._pedir_analise)
 
 
 @pytest.fixture(scope="module")

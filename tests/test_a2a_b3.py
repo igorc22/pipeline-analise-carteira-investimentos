@@ -94,6 +94,7 @@ async def test_trace_do_langsmith_atravessa_so_dentro_de_uma_execucao(servidor, 
     async with _cliente(servidor) as cliente:
         await cliente.analisar("VALE3")
     assert all("langsmith-trace" not in c for c in servidor.cabecalhos)
+    assert all(not nome.startswith("x-a2a-") for c in servidor.cabecalhos for nome in c)
     servidor.cabecalhos.clear()
 
     import langsmith.run_helpers as helpers
@@ -101,8 +102,9 @@ async def test_trace_do_langsmith_atravessa_so_dentro_de_uma_execucao(servidor, 
     monkeypatch.setattr(helpers, "get_current_run_tree", lambda: _ExecucaoFalsa())
     async with _cliente(servidor) as cliente:
         await cliente.analisar("VALE3")
-    assert all(c["langsmith-trace"].startswith("20261208") for c in servidor.cabecalhos)
-    assert all("baggage" in c for c in servidor.cabecalhos)
+    assert all(c["x-a2a-pipeline-b3-mcp-langsmith-trace"].startswith("20261208") for c in servidor.cabecalhos)
+    assert all("x-a2a-pipeline-b3-mcp-baggage" in c for c in servidor.cabecalhos)
+    assert all("langsmith-trace" not in c for c in servidor.cabecalhos)
     assert rastreio.cabecalhos_langsmith()["langsmith-trace"]
 
 

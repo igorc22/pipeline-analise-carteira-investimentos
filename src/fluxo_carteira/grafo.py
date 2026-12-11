@@ -18,11 +18,12 @@ from fluxo_carteira.pesos import (
     peso_por_ativo,
     peso_por_setor,
 )
-from fluxo_carteira.rastreio import metadados_da_execucao
+from fluxo_carteira.rastreio import metadados_da_execucao, sessao_atual
 from fluxo_carteira.setores import SetorDoAtivo, buscar_setores
 
 VARIAVEL_JANELA = "CARTEIRA_ANALISES_SIMULTANEAS"
 JANELA_PADRAO = 4
+NOME_DO_RUN = "diagnosticar_carteira"
 
 
 def _erro_de_janela(bruto: str) -> ValueError:
@@ -118,7 +119,13 @@ async def diagnosticar(
     carteira: Carteira, mcp: ClienteMCP, a2a: ClienteA2A, analises_simultaneas: int = JANELA_PADRAO
 ) -> str:
     """Roda o grafo. O `a2a` chega aberto (async with do chamador); a sessão MCP abre no nó."""
+    metadados = {"investidor": carteira.perfil.investidor_id}
+    # A sessão do gateway vai junto para o trace do LangSmith apontar para o gasto da mesma carteira.
+    sessao = sessao_atual()
+    if sessao:
+        metadados["sessao_gateway"] = sessao
     final = await construir_grafo(mcp, a2a).ainvoke(
-        {"carteira": carteira}, config={"max_concurrency": analises_simultaneas}
+        {"carteira": carteira},
+        config={"max_concurrency": analises_simultaneas, "run_name": NOME_DO_RUN, "metadata": metadados},
     )
     return final["relatorio"]

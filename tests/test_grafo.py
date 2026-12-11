@@ -6,7 +6,7 @@ import pytest
 from servidor_a2a_falso import AGENTE, ServidorA2AFalso
 from servidor_mcp_falso import ServidorMCPFalso
 
-from fluxo_carteira import relatorio
+from fluxo_carteira import grafo, relatorio
 from fluxo_carteira.a2a_b3 import ClienteA2A
 from fluxo_carteira.grafo import (
     VARIAVEL_JANELA,
@@ -156,6 +156,31 @@ async def test_relatorio_e_montado_uma_vez_com_analise_sem_json(monkeypatch, ser
     assert len(chamadas) == 1
     assert "Resumo: Resumo" in texto
     assert "Análise de SEMJ3" in texto
+
+
+class _GrafoFalso:
+    def __init__(self):
+        self.configs = []
+
+    async def ainvoke(self, entrada, config):
+        self.configs.append(config)
+        return {"relatorio": "ok"}
+
+
+@pytest.mark.asyncio
+async def test_diagnosticar_da_nome_e_metadados_ao_run(monkeypatch):
+    falso = _GrafoFalso()
+    monkeypatch.setattr(grafo, "construir_grafo", lambda mcp, a2a: falso)
+    carteira = _carteira("VALE3")
+    with sessao_da_execucao("s-9"):
+        await grafo.diagnosticar(carteira, None, None, 3)
+    await grafo.diagnosticar(carteira, None, None, 3)
+    assert falso.configs[0] == {
+        "max_concurrency": 3,
+        "run_name": "diagnosticar_carteira",
+        "metadata": {"investidor": carteira.perfil.investidor_id, "sessao_gateway": "s-9"},
+    }
+    assert "sessao_gateway" not in falso.configs[1]["metadata"]
 
 
 @pytest.mark.asyncio

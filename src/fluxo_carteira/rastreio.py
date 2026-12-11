@@ -61,6 +61,11 @@ def metadados_da_execucao(**campos: str | int) -> Iterator[None]:
         _metadados_atuais.reset(token)
 
 
+def sessao_atual() -> str | None:
+    """Id da sessão do contexto atual, ou `None` fora de uma sessão."""
+    return _sessao_atual.get()
+
+
 def cabecalhos_de_rastreio() -> dict[str, str]:
     """Cabeçalhos de sessão, tag e metadata do gateway para o contexto atual. Sem sessão, nenhum."""
     sessao = _sessao_atual.get()
@@ -79,15 +84,24 @@ def cabecalhos_de_rastreio() -> dict[str, str]:
     return cabecalhos
 
 
-def cabecalhos_langsmith() -> dict[str, str]:
+def cabecalhos_langsmith(agente: str | None = None) -> dict[str, str]:
     """`langsmith-trace` e `baggage` da execução do LangSmith em curso, para o trace atravessar o gateway.
 
+    Com `agente`, cada nome ganha o prefixo `x-a2a-<agente>-`: o gateway só repassa ao agente
+    os cabeçalhos com esse prefixo, e tira o prefixo antes de entregar.
     Fora de uma execução, ou com o LangSmith desligado, não há nada a propagar.
     """
     try:
         from langsmith.run_helpers import get_current_run_tree
 
         execucao = get_current_run_tree()
-        return dict(execucao.to_headers()) if execucao is not None else {}
+        if execucao is None:
+            return {}
+        cabecalhos = dict(execucao.to_headers())
     except (ImportError, AttributeError, ValueError):
         return {}
+    nome_do_agente = (agente or "").strip().lower()
+    if not nome_do_agente:
+        return cabecalhos
+    prefixo = f"x-a2a-{nome_do_agente}-"
+    return {f"{prefixo}{nome}": valor for nome, valor in cabecalhos.items()}
