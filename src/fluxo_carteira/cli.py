@@ -9,8 +9,9 @@ import uuid
 from pathlib import Path
 
 import httpx
+from langsmith import traceable
 
-from fluxo_carteira.a2a_b3 import cliente_a2a_do_ambiente
+from fluxo_carteira.a2a_b3 import ResultadoAnalise, cliente_a2a_do_ambiente
 from fluxo_carteira.grafo import analises_simultaneas_do_ambiente, diagnosticar
 from fluxo_carteira.leitor import ler_carteira
 from fluxo_carteira.mcp_b3 import cliente_do_ambiente
@@ -20,14 +21,20 @@ from fluxo_carteira.rastreio import metadados_da_execucao, sessao_da_execucao
 USO = "uso: python -m fluxo_carteira [analisar TICKER | diagnosticar ARQUIVO]  (sem argumento, confere se o gateway responde)"
 
 
+@traceable(name="analisar_acao")
+async def _pedir_analise(ticker: str) -> ResultadoAnalise:
+    """Um run do LangSmith por análise, com a chamada A2A dentro dele."""
+    async with cliente_a2a_do_ambiente() as cliente:
+        return await cliente.analisar(ticker)
+
+
 async def analisar(ticker: str) -> int:
     """Imprime o markdown da análise. Sai com 1 se o agente recusar, falhar ou não responder."""
     sessao = f"carteira-cli-{ticker}-{uuid.uuid4().hex[:8]}"
     # A sessão é o que agrupa o custo no gateway: quem rodou procura o gasto por ela.
     print(f"sessão no gateway: {sessao}", file=sys.stderr)
     with sessao_da_execucao(sessao), metadados_da_execucao(ticker=ticker, origem="cli"):
-        async with cliente_a2a_do_ambiente() as cliente:
-            resultado = await cliente.analisar(ticker)
+        resultado = await _pedir_analise(ticker)
     if resultado.estado != "concluida":
         print(f"{ticker}: {resultado.estado} ({resultado.mensagem})", file=sys.stderr)
         return 1

@@ -59,19 +59,20 @@ def _resultado_da_tarefa(ticker: str, tarefa: Any) -> ResultadoAnalise:
     return ResultadoAnalise(ticker, "concluida", markdown="\n".join(textos), relatorio=relatorio)
 
 
-async def _aplicar_rastreio(requisicao: httpx.Request) -> None:
-    requisicao.headers.update({**cabecalhos_de_rastreio(), **cabecalhos_langsmith()})
-
-
 class ClienteA2A:
     """Uso: `async with ClienteA2A(...) as cliente: await cliente.analisar("VALE3")`."""
 
     def __init__(self, url_base: str, agente: str, chave: str | None, timeout_s: float):
         self.endereco = f"{url_base.rstrip('/')}/a2a/{agente}"
+        self.agente = agente
         self.chave = chave
         self.timeout_s = timeout_s
         self._http: httpx.AsyncClient | None = None
         self._cliente: Any = None
+
+    async def _aplicar_rastreio(self, requisicao: httpx.Request) -> None:
+        # Sem o prefixo do agente, o gateway descarta o `langsmith-trace`.
+        requisicao.headers.update({**cabecalhos_de_rastreio(), **cabecalhos_langsmith(self.agente)})
 
     async def __aenter__(self) -> Self:
         cabecalhos = {"Authorization": f"Bearer {self.chave}"} if self.chave else {}
@@ -79,7 +80,7 @@ class ClienteA2A:
         self._http = httpx.AsyncClient(
             headers=cabecalhos,
             timeout=httpx.Timeout(self.timeout_s + 30.0, connect=5.0),
-            event_hooks={"request": [_aplicar_rastreio]},
+            event_hooks={"request": [self._aplicar_rastreio]},
         )
         cartao = minimal_agent_card(url=self.endereco, transports=["JSONRPC"])
         self._cliente = await create_client(cartao, ClientConfig(httpx_client=self._http, streaming=False))

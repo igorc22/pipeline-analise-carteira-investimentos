@@ -1,14 +1,41 @@
 import asyncio
 import json
 
+import langsmith.run_helpers
 import pytest
 
+from fluxo_carteira import rastreio
 from fluxo_carteira.rastreio import (
     agente_ativo,
     cabecalhos_de_rastreio,
     metadados_da_execucao,
     sessao_da_execucao,
 )
+
+
+class _Falsa:
+    def to_headers(self):
+        return {"langsmith-trace": "t", "baggage": "b"}
+
+
+def test_cabecalhos_langsmith_ganham_o_prefixo_do_agente(monkeypatch):
+    monkeypatch.setattr(langsmith.run_helpers, "get_current_run_tree", lambda: _Falsa())
+    assert rastreio.cabecalhos_langsmith("Pipeline-B3-MCP") == {
+        "x-a2a-pipeline-b3-mcp-langsmith-trace": "t",
+        "x-a2a-pipeline-b3-mcp-baggage": "b",
+    }
+    assert rastreio.cabecalhos_langsmith() == {"langsmith-trace": "t", "baggage": "b"}
+
+
+def test_cabecalhos_langsmith_fora_de_execucao_e_vazio():
+    assert rastreio.cabecalhos_langsmith("pipeline-b3-mcp") == {}
+
+
+def test_sessao_atual_segue_o_contexto():
+    assert rastreio.sessao_atual() is None
+    with sessao_da_execucao("s-1"):
+        assert rastreio.sessao_atual() == "s-1"
+    assert rastreio.sessao_atual() is None
 
 
 def test_sem_sessao_nao_manda_cabecalho_nenhum():
