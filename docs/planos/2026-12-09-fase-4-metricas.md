@@ -246,19 +246,19 @@ Teste de saída exata (CA8), `test_secao_de_concentracao_e_risco_exata`: `Concen
 ```
 ## Concentração e risco
 
-Números históricos do último ano, calculados com os pesos de hoje mantidos constantes no período. Descrevem como a carteira se comportou e não indicam resultado futuro.
+Números históricos do último ano, calculados para uma carteira hipotética que manteve os pesos de hoje durante todo o período indicado abaixo. Não são o resultado que o investidor obteve e não indicam resultado futuro.
 
 Índice de Herfindahl: 0,084, equivalente a 11,9 posições de mesmo peso. As cinco maiores posições somam 44,2% da carteira.
 
 | Medida | Valor |
 | :--- | ---: |
 | Volatilidade anual | 26,6% |
-| VaR 95% de um dia | -2,0% (perda de R$ 200,00) |
+| VaR 95% de um dia (histórico) | -2,0% (R$ 200,00 sobre o valor considerado) |
 | Maior queda no período | -3,5% |
 | Beta contra o IBOV | 0,75 |
-| Retorno da carteira com os pesos de hoje | 4,7% |
-| Retorno do IBOV | 4,1% |
-| CDI acumulado | 1,5% |
+| Retorno hipotético com os pesos de hoje | 4,7% |
+
+No mesmo período, o IBOV variou 4,1% e o CDI acumulou 1,5%.
 
 Correlação média entre os pares: 0,43.
 
@@ -273,6 +273,8 @@ Correlação média entre os pares: 0,43.
 
 Período: 30 pregões, de 01/01/2026 a 31/01/2026, com 2 ativos.
 ```
+
+Revisão do `revisor-regulatorio` em 2026-12-10, aplicada pelo principal depois da fatia: o aviso histórico passou a dizer que a carteira é hipotética e que os números não são o resultado obtido pelo investidor; o retorno virou "Retorno hipotético com os pesos de hoje"; o IBOV e o CDI saíram da tabela para uma frase própria ("No mesmo período, o IBOV variou ... e o CDI acumulou ...", ou "ficou sem dado"), para não virarem régua de desempenho; o VaR virou "VaR 95% de um dia (histórico)", com o valor "sobre o valor considerado" no lugar de "perda de"; a frase sem risco virou "Risco, correlação, IBOV e CDI do período: sem dado (ver os avisos)."; e, com `peso_excluido_pct > 0`, a linha do período ganha "Os ativos fora do cálculo somam X% da carteira, e os pesos dos outros foram reescalados para somar 100%." O bloco acima já está na forma revisada.
 
 Outros testes:
 
