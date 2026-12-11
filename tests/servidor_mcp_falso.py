@@ -8,10 +8,32 @@ import asyncio
 import socket
 import threading
 import time
+from datetime import date, timedelta
 from typing import Self
 
 import uvicorn
 from mcp.server.fastmcp import FastMCP
+
+# Os retornos diários de cada ativo saem deste padrão, deslocado pela soma dos códigos do ticker. Assim
+# ativos diferentes ficam com séries diferentes, e a correlação entre eles não é trivialmente 1.
+PADRAO_DE_RETORNOS = [0.01, -0.02, -0.015, 0.005, 0.0, 0.03]
+DATA_INICIAL = date(2026, 1, 1)
+QUANTIDADE_DE_DATAS = 40
+
+
+def _datas_1y() -> list[str]:
+    return [(DATA_INICIAL + timedelta(days=i)).isoformat() for i in range(QUANTIDADE_DE_DATAS)]
+
+
+def _fechamentos_1y(ticker: str) -> list[dict]:
+    deslocamento = sum(map(ord, ticker)) % len(PADRAO_DE_RETORNOS)
+    fechamento = 10.0
+    linhas = []
+    for i, data in enumerate(_datas_1y()):
+        if i:
+            fechamento = round(fechamento * (1 + PADRAO_DE_RETORNOS[(i + deslocamento) % len(PADRAO_DE_RETORNOS)]), 4)
+        linhas.append({"data": data, "fechamento": fechamento})
+    return linhas
 
 
 def _porta_livre() -> int:
@@ -60,8 +82,16 @@ class ServidorMCPFalso:
             return {"ticker": ticker, "preco_atual": 10.5}
 
         @mcp.tool(name="b3_finance-get_historical_prices")
-        def historico(ticker: str) -> list[dict]:
-            return [{"data": "2026-12-01", "fechamento": 10.0}, {"data": "2026-12-02", "fechamento": 10.5}]
+        def historico(ticker: str, periodo: str = "1mo") -> list[dict]:
+            if periodo != "1y":
+                return [{"data": "2026-12-01", "fechamento": 10.0}, {"data": "2026-12-02", "fechamento": 10.5}]
+            if ticker == "SEMH3":
+                raise ValueError("Ticker SEMH3 não encontrado. Tentar de novo não adianta.")
+            return _fechamentos_1y(ticker)
+
+        @mcp.tool(name="b3_finance-get_cdi_history")
+        def cdi(periodo: str = "1y") -> dict:
+            return {"dados": [{"data": data, "taxa_dia_pct": 0.05} for data in _datas_1y()], "avisos": []}
 
         @mcp.tool(name="b3_finance-get_company_profile")
         def perfil(ticker: str) -> dict:
