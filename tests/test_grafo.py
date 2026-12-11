@@ -190,3 +190,19 @@ async def test_sessao_do_chamador_vai_no_cabecalho_de_cada_analise(servidor_mcp,
         await _rodar(servidor_mcp, servidor_a2a, _carteira("VALE3", "ITUB4"))
     assert servidor_a2a.cabecalhos
     assert all(cabecalhos.get("x-litellm-session-id") == "carteira-teste-1" for cabecalhos in servidor_a2a.cabecalhos)
+
+
+# cobre: 2026-12-09-metricas-da-carteira CA6
+# cobre: 2026-12-09-metricas-da-carteira CA7
+@pytest.mark.asyncio
+async def test_grafo_traz_a_secao_de_risco(servidor_mcp, servidor_a2a):
+    texto = await _rodar(servidor_mcp, servidor_a2a, _carteira("VALE3", "ITUB4", "SEMH3"))
+    assert "## Concentração e risco" in texto
+    assert "com 2 ativos" in texto
+    linha_beta = next(linha for linha in texto.splitlines() if linha.startswith("| Beta contra o IBOV |"))
+    assert "sem dado" not in linha_beta
+    assert "No mesmo período, o IBOV variou" in texto
+    secao_avisos = texto.split("## Avisos", 1)[1]
+    assert any(linha.startswith("- SEMH3: sem histórico de preços") for linha in secao_avisos.splitlines())
+    for ticker in ("VALE3", "ITUB4", "SEMH3"):
+        assert f"### {ticker}" in texto
