@@ -15,3 +15,10 @@ def test_execucao_real_registrada_e_carteiras_montadas_no_container():
     assert "./carteiras:/app/carteiras:ro" in compose
     fases = (RAIZ / "docs" / "planos" / "2026-11-16-fases-da-carteira.md").read_text(encoding="utf-8")
     assert "sessão `carteira-exemplo-7636f1dd`" in fases
+
+
+# cobre: 2026-12-09-metricas-da-carteira CA9
+def test_execucao_real_da_fase_4_registrada():
+    fases = (RAIZ / "docs" / "planos" / "2026-11-16-fases-da-carteira.md").read_text(encoding="utf-8")
+    assert "sessão `carteira-exemplo-cf7a14a3`" in fases
+    assert "com os 12 ativos, o IBOV e o CDI" in fases

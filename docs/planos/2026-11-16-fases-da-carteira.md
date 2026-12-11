@@ -133,7 +133,7 @@ Pronto quando o grafo roda de ponta a ponta nos testes com gateway falso, e uma 
 
 Feito em 2026-12-09 (`docs/planos/2026-12-09-fase-3-grafo.md`), com o código escrito pelo agente `implementador` em haiku, fatia a fatia, e revisado pelo agente principal. `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` roda o grafo e escreve o relatório, montado em código e sem LLM. A primeira execução real, dentro do container (sessão `carteira-exemplo-7636f1dd`), levou 145 segundos e custou US$ 0,1618 em 392 chamadas, todas agrupadas pela sessão da carteira no gateway, sem nenhum 429, retry ou fallback. Com 11 análises ao mesmo tempo, o pipeline levou de 96 a 165 segundos em cada uma, contra cerca de 22 sozinha, e só a VALE3 voltou antes dos 120 segundos. Daí a decisão de 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`). Uma segunda execução, minutos depois, levou 54 segundos e saiu com tudo menos a B3SA3, mas metade das chamadas veio do cache do gateway, então ela não mede a nova janela. A B3SA3 é recusada pelo próprio pipeline, cujo padrão de ticker não aceita dígito no meio do código (`docs/memoria/vizinhos.md`).
 
-### Fase 4: análise no nível da carteira (depende do estudo)
+### Fase 4: análise no nível da carteira
 
 O conteúdo desta fase sai do estudo do Igor. A concentração por ativo e por setor já entrou na fase 2. Ficam como roteiro de leitura, sem compromisso de implementar nenhum:
 
@@ -147,6 +147,8 @@ O conteúdo desta fase sai do estudo do Igor. A concentração por ativo e por s
 Uma restrição já vale para qualquer escolha: o cálculo fica em função pura testada e o LLM redige em cima do número pronto. A outra é regulatória: o bloco de alocação mostra a distância para o alvo que o investidor declarou e não diz o que comprar ou vender.
 
 O histórico de preços para correlação e VaR vem de `get_historical_prices` do MCP B3, pelo gateway.
+
+Feito em 2026-12-10 (`docs/specs/2026-12-09-metricas-da-carteira.md` e `docs/planos/2026-12-09-fase-4-metricas.md`), com os cinco primeiros itens do roteiro; a alocação-alvo ficou de fora. O MCP B3 ganhou o IBOV no `get_historical_prices` e a tool `get_cdi_history` (merge `643cbc1` daquele repositório), e o gateway passou a liberar a tool nova em dois lugares: na chave `carteira_b3` e na lista de tools do cadastro do servidor `b3_finance`. A execução real dentro do container (sessão `carteira-exemplo-cf7a14a3`) trouxe a seção com os 12 ativos, o IBOV e o CDI, em 246 pregões de 09/12/2025 a 08/12/2026, e nenhum aviso. Ela levou 3 minutos e 46 segundos e custou US$ 0,177 em 450 chamadas, todas com sucesso e nenhuma do cache. 51 dessas chamadas saíram da chave da carteira, e o resto caiu na chave do pipeline. O número saiu do `/spend/logs/v2` filtrado pela sessão. O `/spend/logs` com `start_date` devolve só um resumo por dia nesse LiteLLM. O `revisor-regulatorio` leu o texto duas vezes, no teste e no relatório real, e as oito sugestões de clareza dele entraram no código.
 
 ### Fase 5: memória (depende do estudo)
 
@@ -183,7 +185,7 @@ A interface além da CLI (dashboard, servidor A2A da própria carteira) fica par
 
 ## Tools da carteira no MCP B3
 
-As fases 1 a 4 não precisam de tool própria. Peso, concentração e o resto da análise são cálculo determinístico no grafo, e uma tool só se justifica quando o modelo decide chamá-la. Nessas fases a carteira só lê o MCP B3 pelo gateway: `get_stock_quote`, `get_historical_prices` e `get_company_profile`.
+As fases 1 a 4 não precisam de tool própria. Peso, concentração e o resto da análise são cálculo determinístico no grafo, e uma tool só se justifica quando o modelo decide chamá-la. Nessas fases a carteira só lê o MCP B3 pelo gateway: `get_stock_quote`, `get_historical_prices`, `get_company_profile` e, desde a fase 4, `get_cdi_history`.
 
 A primeira necessidade de tool própria aparece quando a carteira ficar conversacional, na fase 5. Candidatas:
 

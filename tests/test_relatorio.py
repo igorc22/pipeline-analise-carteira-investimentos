@@ -1,13 +1,54 @@
 """Testes do relatório da carteira: função pura, sem rede, sem relógio e sem LLM."""
 
+from dataclasses import replace
+
 from fluxo_carteira.a2a_b3 import ResultadoAnalise
 from fluxo_carteira.linguagem import achar_recomendacao
+from fluxo_carteira.metricas import Concentracao, ParCorrelacao, RiscoDaCarteira
 from fluxo_carteira.modelos import Carteira, PerfilInvestidor, Posicao
 from fluxo_carteira.pesos import peso_por_ativo, peso_por_setor
-from fluxo_carteira.relatorio import AVISO_FIXO, OMITIDO, montar_relatorio
+from fluxo_carteira.relatorio import (
+    AVISO_FIXO,
+    AVISO_HISTORICO,
+    OMITIDO,
+    montar_relatorio,
+)
 
 COTACOES = {"VALE3": 65.0, "ITUB4": 35.0}
 SETORES = {"VALE3": "Materiais Básicos", "ITUB4": "Serviços Financeiros"}
+
+CONCENTRACAO = Concentracao(0.0837, 11.946, 44.21)
+
+SECAO_RISCO_ESPERADA = """## Concentração e risco
+
+Números históricos do último ano, calculados para uma carteira hipotética que manteve os pesos de hoje durante todo o período indicado abaixo. Não são o resultado que o investidor obteve e não indicam resultado futuro.
+
+Índice de Herfindahl: 0,084, equivalente a 11,9 posições de mesmo peso. As cinco maiores posições somam 44,2% da carteira.
+
+| Medida | Valor |
+| :--- | ---: |
+| Volatilidade anual | 26,6% |
+| VaR 95% de um dia (histórico) | -2,0% (R$ 200,00 sobre o valor considerado) |
+| Maior queda no período | -3,5% |
+| Beta contra o IBOV | 0,75 |
+| Retorno hipotético com os pesos de hoje, com proventos | 4,7% |
+
+No mesmo período, o IBOV variou 4,1% e o CDI acumulou 1,5%.
+
+Correlação média entre os pares: 0,43. Os pares de correlação mais alta:
+
+| Par | Correlação |
+| :--- | ---: |
+| VALE3 e ITUB4 | 0,43 |
+
+Contribuição ao risco: a parte da volatilidade da carteira hipotética que vem de cada ativo, considerando o peso e a correlação com os outros. As contribuições somam 100%.
+
+| Ativo | Peso considerado | Contribuição ao risco |
+| :--- | ---: | ---: |
+| VALE3 | 65,0% | 66,7% |
+| ITUB4 | 35,0% | 33,3% |
+
+Período: 30 pregões, de 01/01/2026 a 31/01/2026, com 2 ativos."""
 
 SAIDA_ESPERADA = """[Diagnóstico da Carteira]
 
@@ -68,11 +109,37 @@ def _analises_base() -> dict[str, ResultadoAnalise]:
     }
 
 
+def _risco(**mudancas) -> RiscoDaCarteira:
+    base = RiscoDaCarteira(
+        tickers=["VALE3", "ITUB4"],
+        pesos_pct={"VALE3": 65.0, "ITUB4": 35.0},
+        peso_excluido_pct=0.0,
+        pregoes=30,
+        data_inicial="2026-01-01",
+        data_final="2026-01-31",
+        volatilidade_anual_pct=26.639354,
+        var95_dia_pct=-2.0,
+        var95_dia_valor=200.0,
+        drawdown_max_pct=-3.47,
+        correlacao_media=0.4333,
+        pares_mais_correlacionados=[ParCorrelacao("VALE3", "ITUB4", 0.4333)],
+        contribuicao_pct={"VALE3": 66.666667, "ITUB4": 33.333333},
+        beta=0.75,
+        retorno_carteira_pct=4.697143,
+        retorno_ibov_pct=4.1,
+        retorno_cdi_pct=1.510926,
+        avisos=[],
+    )
+    return replace(base, **mudancas)
+
+
 def _relatorio(
     carteira: Carteira | None = None,
     cotacoes: dict[str, float | None] = COTACOES,
     analises: dict[str, ResultadoAnalise] | None = None,
     avisos: list[str] | None = None,
+    concentracao: Concentracao | None = None,
+    risco: RiscoDaCarteira | None = None,
 ) -> str:
     carteira = carteira or _carteira()
     limite_ativo = carteira.perfil.limite_ativo_pct
@@ -83,7 +150,9 @@ def _relatorio(
         analises = _analises_base()
     if avisos is None:
         avisos = ["ITUB4: análise falhou: Erro ao analisar ITUB4: RuntimeError"]
-    return montar_relatorio(carteira, ativos, setores, analises, avisos)
+    return montar_relatorio(
+        carteira, ativos, setores, analises, avisos, concentracao=concentracao, risco=risco
+    )
 
 
 # cobre: 2026-11-16-carteira-diagnostico CA5
@@ -177,6 +246,51 @@ def test_concluida_sem_blocos_e_sem_markdown_fica_indisponivel():
     analises = {"VALE3": ResultadoAnalise("VALE3", "concluida", "   ", {"resumo": ""}, None)}
     texto = _relatorio(analises=analises, avisos=[])
     assert "### VALE3\n\nanálise indisponível: resposta vazia\n" in texto
+
+
+# cobre: 2026-12-09-metricas-da-carteira CA8
+def test_secao_de_concentracao_e_risco_exata():
+    texto = _relatorio(concentracao=CONCENTRACAO, risco=_risco())
+    assert "Limite declarado por setor: 30,0%.\n\n" + SECAO_RISCO_ESPERADA + "\n\n## Análise por ação" in texto
+    assert texto.index("## Pesos por setor") < texto.index("## Concentração e risco") < texto.index("## Análise por ação")
+
+
+# cobre: 2026-12-09-metricas-da-carteira CA8
+def test_secao_sem_risco_diz_sem_dado():
+    aviso = "VALE3: histórico insuficiente (5 fechamentos, mínimo de 31), fora do cálculo de risco"
+    texto = _relatorio(concentracao=CONCENTRACAO, risco=_risco(pregoes=0, avisos=[aviso]))
+    assert "Risco, correlação, IBOV e CDI do período: sem dado (ver os avisos).\n\n## Análise por ação" in texto
+    secao_avisos = texto.split("## Avisos")[1]
+    assert f"- {aviso}" in secao_avisos
+
+
+# cobre: 2026-12-09-metricas-da-carteira CA7
+def test_beta_e_cdi_none_viram_sem_dado():
+    texto = _relatorio(
+        concentracao=CONCENTRACAO,
+        risco=_risco(beta=None, retorno_ibov_pct=None, retorno_cdi_pct=None),
+    )
+    assert "| Beta contra o IBOV | sem dado |" in texto
+    assert "No mesmo período, o IBOV ficou sem dado e o CDI ficou sem dado." in texto
+    assert "| Volatilidade anual | 26,6% |" in texto
+    assert "| Retorno hipotético com os pesos de hoje, com proventos | 4,7% |" in texto
+
+
+# cobre: 2026-12-09-metricas-da-carteira CA6
+def test_peso_excluido_aparece_no_periodo():
+    texto = _relatorio(concentracao=CONCENTRACAO, risco=_risco(peso_excluido_pct=12.5))
+    assert (
+        "com 2 ativos. Os ativos fora do cálculo somam 12,5% da carteira, e os pesos dos outros "
+        "foram reescalados para somar 100%." in texto
+    )
+    assert "Os ativos fora do cálculo" not in _relatorio(concentracao=CONCENTRACAO, risco=_risco())
+
+
+# cobre: 2026-12-09-metricas-da-carteira CA8
+def test_secao_nova_nao_tem_linguagem_de_recomendacao():
+    texto = _relatorio(concentracao=CONCENTRACAO, risco=_risco())
+    assert achar_recomendacao(texto) == []
+    assert achar_recomendacao(AVISO_HISTORICO) == []
 
 
 def test_duas_chamadas_com_a_mesma_entrada_devolvem_o_mesmo_texto():

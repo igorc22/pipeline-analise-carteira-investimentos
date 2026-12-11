@@ -10,7 +10,14 @@ from langgraph.types import Send
 from fluxo_carteira import relatorio
 from fluxo_carteira.a2a_b3 import ClienteA2A, ResultadoAnalise
 from fluxo_carteira.cotacoes import CotacaoDoAtivo, buscar_cotacoes
+from fluxo_carteira.historicos import HistoricosDoMercado, buscar_historicos
 from fluxo_carteira.mcp_b3 import ClienteMCP
+from fluxo_carteira.metricas import (
+    Concentracao,
+    RiscoDaCarteira,
+    concentracao,
+    risco_da_carteira,
+)
 from fluxo_carteira.modelos import Carteira
 from fluxo_carteira.pesos import (
     ResultadoAtivos,
@@ -52,8 +59,11 @@ class EstadoCarteira(TypedDict, total=False):
     carteira: Carteira
     cotacoes: dict[str, CotacaoDoAtivo]
     setores: dict[str, SetorDoAtivo]
+    historicos: HistoricosDoMercado
     ativos: ResultadoAtivos
     pesos_setor: ResultadoSetores
+    concentracao: Concentracao
+    risco: RiscoDaCarteira
     analises: Annotated[dict[str, ResultadoAnalise], _mesclar]
     avisos: Annotated[list[str], operator.add]
     relatorio: str
@@ -69,8 +79,10 @@ def construir_grafo(mcp: ClienteMCP, a2a: ClienteA2A):
         async with mcp.sessao() as sessao:
             cotacoes = await buscar_cotacoes(sessao, tickers)
             setores = await buscar_setores(sessao, tickers)
+            historicos = await buscar_historicos(sessao, tickers)
         avisos = [a for c in cotacoes.values() for a in c.avisos] + [a for s in setores.values() for a in s.avisos]
-        return {"cotacoes": cotacoes, "setores": setores, "avisos": avisos}
+        avisos += historicos.avisos
+        return {"cotacoes": cotacoes, "setores": setores, "historicos": historicos, "avisos": avisos}
 
     def distribuir(estado: EstadoCarteira) -> list[Send]:
         return [Send("analisar_ativo", {"ticker": p.ticker}) for p in estado["carteira"].posicoes]
@@ -88,15 +100,21 @@ def construir_grafo(mcp: ClienteMCP, a2a: ClienteA2A):
         carteira = estado["carteira"]
         precos = {t: c.preco for t, c in estado["cotacoes"].items()}
         setores = {t: s.setor for t, s in estado["setores"].items()}
+        ativos = peso_por_ativo(carteira.posicoes, precos, carteira.perfil.limite_ativo_pct)
+        h = estado["historicos"]
         return {
-            "ativos": peso_por_ativo(carteira.posicoes, precos, carteira.perfil.limite_ativo_pct),
+            "ativos": ativos,
             "pesos_setor": peso_por_setor(carteira.posicoes, precos, setores, carteira.perfil.limite_setor_pct),
+            "concentracao": concentracao(ativos),
+            "risco": risco_da_carteira(ativos, h.fechamentos, h.ibov, h.cdi),
         }
 
     def montar_relatorio(estado: EstadoCarteira) -> dict:
+        # O risco já traz os próprios avisos, e o relatório os soma aos outros; não somar de novo aqui.
         texto = relatorio.montar_relatorio(
             estado["carteira"], estado["ativos"], estado["pesos_setor"],
             estado.get("analises", {}), estado.get("avisos", []),
+            concentracao=estado.get("concentracao"), risco=estado.get("risco"),
         )
         return {"relatorio": texto}
 
