@@ -6,7 +6,7 @@ Repositórios no GitHub (conferidos em 2026-12-08 com `gh repo list igorc22`): `
 
 ## mcp-server-b3-finance
 
-- Tem 11 tools: `get_stock_quote`, `get_company_profile`, `get_fundamental_data`, `get_historical_prices`, `get_quarterly_history`, `get_piotroski_score`, `get_economic_indicators`, `get_risk_metrics`, `detect_stock_anomalies`, `search_financial_news` e `search_web`. Conferido em 2026-12-07, `mcp-server-b3-finance` no commit `68bf314`, em `mcp-server-b3-finance/src/mcp_server_b3/tools/`.
+- Tem 12 tools: `get_stock_quote`, `get_company_profile`, `get_fundamental_data`, `get_historical_prices`, `get_quarterly_history`, `get_piotroski_score`, `get_economic_indicators`, `get_cdi_history`, `get_risk_metrics`, `detect_stock_anomalies`, `search_financial_news` e `search_web`. O `get_cdi_history` devolve o CDI diário em % ao dia (série 12 do SGS) no envelope `dados` e `avisos`, e o `get_historical_prices` aceita `IBOV` ou `^BVSP`. Conferido em 2026-12-10, `mcp-server-b3-finance` no merge `643cbc1`, em `mcp-server-b3-finance/src/mcp_server_b3/tools/`, e pelo gateway com a chave da carteira.
 - `get_company_profile` devolve `setor` e `subsetor` (Brapi). Conferido em 2026-12-07, mesmo commit, em `mcp-server-b3-finance/src/mcp_server_b3/clients/brapi_client.py`.
 - Os dois campos vêm na classificação da B3, em português (por exemplo "Serviços Financeiros" e "Energia"), dentro do envelope `{"dados": ..., "avisos": [...]}`. Os 12 ativos da carteira de exemplo vieram com os dois preenchidos, e o resultado está em `tests/fixtures/setores_exemplo.json`. Conferido em 2026-12-08, pelo gateway, com o servidor no commit `68bf314`.
 
@@ -17,6 +17,7 @@ Repositórios no GitHub (conferidos em 2026-12-08 com `gh repo list igorc22`): `
 - O cartão do agente que o gateway publica (`/a2a/pipeline-b3-mcp/.well-known/agent-card.json`) traz `localhost:4000` na URL, então um cliente dentro do Docker não deve segui-lo. Conferido em 2026-12-08, pelo gateway, commit `2d0b8c8`.
 - Numa análise A2A, o `x-litellm-session-id` de quem chama chega às chamadas internas do agente e agrupa o custo, mas essas chamadas são cobradas na chave do próprio agente (`pipeline_inteligencia_b3`), e só o envio da mensagem cai na chave do chamador. Um limite de orçamento na chave do chamador não limita o gasto das análises. Conferido em 2026-12-08, nos logs de gasto do gateway (`/spend/logs`), numa análise da VALE3 que custou US$ 0,0143 em 37 linhas, commit `2d0b8c8`.
 - A chave do LangSmith do gateway é de organização (`lsv2_sk`) e só grava com o id do workspace, que o LiteLLM lê de `LANGSMITH_TENANT_ID` e manda como `x-tenant-id`. Sem ele, a API responde 403 mesmo com a chave válida. Conferido em 2026-12-09, LiteLLM 1.109.1 no container `litellm-litellm-1`, em `integrations/langsmith.py`, e com uma chamada que chegou ao projeto `litellm-gateway`.
+- Liberar uma tool MCP para uma chave exige dois passos: a tool na `mcp_tool_permissions` da chave e na lista `allowed_tools` do cadastro do servidor. O `b3_finance` está no banco do gateway, e não no `config.yaml`. Sem o segundo passo, a chamada volta com "not allowed for server b3_finance". Conferido em 2026-12-10, em `/key/info` e `/v1/mcp/server/{id}`, LiteLLM 1.109.1.
 
 ## pipeline-inteligencia-financeira-b3-mcp
 
