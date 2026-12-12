@@ -14,7 +14,7 @@ from servidor_a2a_falso import AGENTE, ServidorA2AFalso
 from servidor_mcp_falso import ServidorMCPFalso
 from test_memoria import EmbeddingFalso
 
-from fluxo_carteira import cli
+from fluxo_carteira import cli, conversa
 from fluxo_carteira.cli import despachar
 from fluxo_carteira.conversa import RESPOSTA_FORA_DO_ESCOPO
 from fluxo_carteira.mcp_b3 import ClienteMCP
@@ -220,7 +220,7 @@ def conversa_falsa(monkeypatch):
         "criar_llm",
         lambda: FakeListChatModel(responses=["Sem a VALE3, a PETR4 passa a pesar 60,0%."]),
     )
-    monkeypatch.setattr(cli, "extrair_teses", extrair_falso)
+    monkeypatch.setattr(conversa, "extrair_teses", extrair_falso)
     return store, chamadas
 
 
@@ -282,7 +282,7 @@ def test_conversar_com_gateway_fora_sai_com_um_sem_expor_o_endereco(tmp_path, mo
     def extrair_sem_gateway(llm, mensagens):
         raise httpx.ConnectError("falhou em http://127.0.0.1:1")
 
-    monkeypatch.setattr(cli, "extrair_teses", extrair_sem_gateway)
+    monkeypatch.setattr(conversa, "extrair_teses", extrair_sem_gateway)
     monkeypatch.setattr(sys, "stdin", io.StringIO(f"{TESE_DITA}\n"))
     caminho = _escrever(tmp_path, CARTEIRA_VALIDA)
 

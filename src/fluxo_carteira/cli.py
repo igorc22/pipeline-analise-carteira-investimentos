@@ -18,14 +18,14 @@ from fluxo_carteira.a2a_b3 import ResultadoAnalise, cliente_a2a_do_ambiente
 from fluxo_carteira.conversa import (
     abrir_checkpointer,
     construir_conversa,
-    extrair_teses,
-    mensagem_do_investidor,
+    encerrar_conversa,
+    perguntar,
 )
 from fluxo_carteira.grafo import analises_simultaneas_do_ambiente, diagnosticar
 from fluxo_carteira.leitor import ler_carteira
 from fluxo_carteira.llm import criar_embeddings, criar_llm
 from fluxo_carteira.mcp_b3 import cliente_do_ambiente
-from fluxo_carteira.memoria import abrir_store, gravar_teses_da_conversa
+from fluxo_carteira.memoria import abrir_store
 from fluxo_carteira.modelos import TICKER_B3
 from fluxo_carteira.rastreio import metadados_da_execucao, sessao_da_execucao
 
@@ -119,15 +119,11 @@ def conversar(caminho: str, thread: str | None) -> int:
                     continue
                 if pergunta.casefold() == "sair":
                     break
-                entrada = {"investidor_id": investidor, "mensagens": [mensagem_do_investidor(pergunta)]}
-                estado = grafo.invoke(entrada, config=config)
-                print(estado["mensagens"][-1].content)
+                print(perguntar(grafo, thread, investidor, pergunta))
                 print()
-            mensagens = grafo.get_state(config).values.get("mensagens", [])
-            # Sem nenhuma fala do investidor na thread, não há o que extrair e não se chama o LLM.
-            if any(isinstance(mensagem, HumanMessage) for mensagem in mensagens):
-                textos = extrair_teses(llm, mensagens)
-                gravadas = gravar_teses_da_conversa(store, investidor, textos, date.today().isoformat(), thread)
+            # Sem nenhuma fala do investidor na thread, `encerrar_conversa` não chama o LLM e a CLI não avisa.
+            if any(isinstance(m, HumanMessage) for m in grafo.get_state(config).values.get("mensagens", [])):
+                gravadas = encerrar_conversa(grafo, thread, llm, store, investidor, date.today().isoformat())
                 print(f"teses gravadas: {gravadas}", file=sys.stderr)
     except httpx.HTTPError as erro:
         # Só o tipo: a mensagem de rede pode trazer a URL.

@@ -278,3 +278,74 @@ async def test_teses_ditas_em_conversa_aparecem_no_relatorio(servidor_mcp, servi
     gravar_teses_da_conversa(store, "teste", ["Vou manter a EGIE3 pelos dividendos."], "2026-12-10")
     texto = await _rodar(servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}), store=store)
     assert '- registrada a partir da conversa de 10/12/2026: Vou manter a EGIE3 pelos dividendos.' in texto
+
+
+class _GrafoComStream(_GrafoFalso):
+    """Grafo falso que também expõe `astream`, para conferir o modo e a config do caminho com callback."""
+
+    def __init__(self):
+        super().__init__()
+        self.modos = []
+
+    async def astream(self, entrada, config, stream_mode):
+        self.configs.append(config)
+        self.modos.append(stream_mode)
+        yield {"coletar_mercado": {"avisos": []}}
+        yield {"montar_relatorio": {"relatorio": "ok"}}
+
+
+@pytest.mark.asyncio
+async def test_ao_avancar_usa_stream_com_a_mesma_config_e_devolve_o_relatorio(monkeypatch):
+    falso = _GrafoComStream()
+    monkeypatch.setattr(grafo, "construir_grafo", lambda mcp, a2a, store=None: falso)
+    visto = []
+    texto = await grafo.diagnosticar(
+        _carteira("VALE3"), None, None, 3, ao_avancar=lambda no, atualizacao: visto.append(no)
+    )
+    assert texto == "ok"
+    assert falso.modos == ["updates"]
+    assert falso.configs[0] == {
+        "max_concurrency": 3,
+        "run_name": "diagnosticar_carteira",
+        "metadata": {"investidor": "teste"},
+    }
+    assert visto == ["coletar_mercado", "montar_relatorio"]
+
+
+@pytest.mark.asyncio
+async def test_ao_avancar_recebe_os_nos_do_diagnostico_real(servidor_mcp, servidor_a2a):
+    mcp = ClienteMCP(servidor_mcp.url, "sk-teste", "b3_finance-", 5.0)
+    visto = []
+    async with ClienteA2A(servidor_a2a.url_base, AGENTE, "sk-teste", 20.0) as a2a:
+        texto = await diagnosticar(
+            _carteira("VALE3", "SEMJ3"),
+            mcp,
+            a2a,
+            12,
+            ao_avancar=lambda no, atualizacao: visto.append((no, atualizacao)),
+        )
+    nos = [no for no, _ in visto]
+    assert nos.count("analisar_ativo") == 2
+    assert {"coletar_mercado", "calcular_pesos", "montar_relatorio"} <= set(nos)
+    relatorio_visto = [a["relatorio"] for no, a in visto if no == "montar_relatorio"]
+    assert relatorio_visto == [texto]
+    concluidas = [a["analises"] for no, a in visto if no == "analisar_ativo"]
+    assert {t for dicionario in concluidas for t in dicionario} == {"VALE3", "SEMJ3"}
+
+
+@pytest.mark.asyncio
+async def test_ao_avancar_com_memoria_recebe_os_nos_de_memoria_como_dicionario(servidor_mcp, servidor_a2a):
+    mcp = ClienteMCP(servidor_mcp.url, "sk-teste", "b3_finance-", 5.0)
+    visto = []
+    async with ClienteA2A(servidor_a2a.url_base, AGENTE, "sk-teste", 20.0) as a2a:
+        await diagnosticar(
+            _carteira("VALE3"),
+            mcp,
+            a2a,
+            12,
+            store=_store_de_memoria(),
+            ao_avancar=lambda no, atualizacao: visto.append((no, atualizacao)),
+        )
+    nos = [no for no, _ in visto]
+    assert "ler_memoria" in nos and "gravar_memoria" in nos
+    assert all(isinstance(atualizacao, dict) for _, atualizacao in visto)
