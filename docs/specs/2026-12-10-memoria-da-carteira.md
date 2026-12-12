@@ -55,12 +55,13 @@ Dar à carteira as três camadas de memória decididas em `docs/decisoes/2026-12
 
 ## Perguntas em aberto
 
-1. Onde a memória persiste. A regra do repositório diz que, se a memória precisar de banco, é o Postgres do gateway, mas ele não está na `agentes-net`, e colocá-lo lá, com usuário e schema próprios e a extensão pgvector, é mudança no repositório `litellm`. A alternativa é um primeiro ciclo com SQLite num volume do container da carteira, fora do git, e o Postgres depois. Recomendo o Postgres do gateway direto, porque o pgvector e o isolamento (critério 6) só se provam nele, e o SQLite viraria um passo a jogar fora.
-2. Por onde o investidor declara restrições e teses. Recomendo o YAML da carteira como fonte do perfil e das teses declaradas (regras 1 e 5), e a conversa só para as teses ditas depois (regra 7), porque o YAML já é onde ele declara os limites.
-3. Ordem de entrega. Recomendo duas entregas: primeiro as regras 1 a 5 e 8 a 9 (memória do diagnóstico, sem LLM novo), e depois as regras 6 e 7 (conversa e LangMem), que trazem LLM e texto de guarda novos.
+1. Por onde o investidor declara restrições e teses. Recomendo o YAML da carteira como fonte do perfil e das teses declaradas (regras 1 e 5), e a conversa só para as teses ditas depois (regra 7), porque o YAML já é onde ele declara os limites.
+2. Ordem de entrega. Recomendo duas entregas: primeiro as regras 1 a 5 e 8 a 9 (memória do diagnóstico, sem LLM novo), e depois as regras 6 e 7 (conversa e LangMem), que trazem LLM e texto de guarda novos.
 
 ## Decisões e suposições
 
 Decidido pelo Igor em 2026-12-10: as camadas e os frameworks, em `docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`.
+
+Decidido pelo Igor em 2026-12-10: a memória persiste no Postgres do gateway (imagem `pgvector/pgvector:pg17`, banco `agentes`), e não num SQLite da carteira. Por ser projeto de estudo, ele autorizou as mudanças no repositório `litellm` que isso pede: o serviço do Postgres na `agentes-net`, um usuário que só enxerga o banco `agentes`, o schema da memória e a extensão `vector`. O checkpointer e o store do LangGraph usam as versões Postgres (`langgraph-checkpoint-postgres`), conferidas no plano.
 
 Suposto pelo agente, a confirmar no aval: restrição como lista de tickers declarada; teses no YAML; `dimensions=1536`; um namespace por `investidor_id`.
