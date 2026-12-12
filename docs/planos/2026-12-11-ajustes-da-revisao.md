@@ -127,7 +127,7 @@ Ramo: `git switch -c docs/fecha-ajustes-da-revisao`.
 
 - F1 feita: nenhum commit da `main` da carteira ficou com data anterior à de um pai, e o teste de CA8 confere isso.
 - F2 feita: merge `b879b8a` no `litellm` (commit `24ade8d`), `docker compose config -q` sem saída. `AGENTS.md` local ajustado sem commit. `sh.exe.stackdump` removido, e os sete ramos mergeados apagados com `git branch -d`.
-- F3 feita: merge `e0f3eeb` no MCP (commit `53ebc64`), 318 testes passando. `AGENTS.md` local ajustado sem commit, com a linha 241 mantida: o Docker estava desligado em 2026-12-11.
+- F3 feita: merge `e0f3eeb` no MCP (commit `53ebc64`), 318 testes passando. `AGENTS.md` local ajustado sem commit, com a linha 241 mantida: o Docker estava desligado em 2026-12-11. Com o Docker ligado, ainda em 2026-12-11, a imagem `mcp-server-b3` (criada em 2026-12-09, com as 12 tools) e o container `healthy` confirmaram que ela foi buildada, e a linha passou a dizer isso.
 - F4 feita: merge `818b455` no clone (commit `0ec86a5`), 440 testes passando mais 7 evals fora da suíte. `AGENTS.md` local ajustado sem commit.
 - F5 feita: merge `75e47c7` no pipeline original (`9b34752` com o conserto e `be06808` com o README), 433 testes passando. O teste falhou antes do conserto nos três casos da B3SA3. `CLAUDE.md` local ajustado sem commit.
 - F6 feita: merge `ea79fee` na carteira (commit `10d1cf3`), 414 testes passando e `uv run ruff check src tests scripts dashboard` limpo. Os testes de CA1 a CA5 falharam antes do texto, e o de CA8 já passava depois da F1.
