@@ -1,6 +1,6 @@
 # Spec: memória da carteira em três camadas
 
-Status: rascunho
+Status: aprovada (aval do Igor em 2026-12-10)
 Data: 2026-12-10
 Plano: a escrever depois do aval, em `docs/planos/`
 
@@ -53,10 +53,10 @@ Dar à carteira as três camadas de memória decididas em `docs/decisoes/2026-12
 6. Pendente. Uma busca na camada longa de um investidor não devolve nada de outro investidor nem da coleção `cvm_docs`.
 7. Pendente. Uma execução real com o investidor fictício, dentro do container, grava e lê as três camadas pelo banco escolhido.
 
-## Perguntas em aberto
+## Entregas
 
-1. Por onde o investidor declara restrições e teses. Recomendo o YAML da carteira como fonte do perfil e das teses declaradas (regras 1 e 5), e a conversa só para as teses ditas depois (regra 7), porque o YAML já é onde ele declara os limites.
-2. Ordem de entrega. Recomendo duas entregas: primeiro as regras 1 a 5 e 8 a 9 (memória do diagnóstico, sem LLM novo), e depois as regras 6 e 7 (conversa e LangMem), que trazem LLM e texto de guarda novos.
+1. Memória do diagnóstico: regras 1 a 5, 8 e 9, sem LLM novo. Critérios 1, 2, 3, 6 e 7.
+2. Conversa e LangMem: regras 6 e 7, com LLM e texto de guarda novos. Critérios 4 e 5, e o 7 de novo com as três camadas.
 
 ## Decisões e suposições
 
@@ -64,4 +64,6 @@ Decidido pelo Igor em 2026-12-10: as camadas e os frameworks, em `docs/decisoes/
 
 Decidido pelo Igor em 2026-12-10: a memória persiste no Postgres do gateway (imagem `pgvector/pgvector:pg17`, banco `agentes`), e não num SQLite da carteira. Por ser projeto de estudo, ele autorizou as mudanças no repositório `litellm` que isso pede: o serviço do Postgres na `agentes-net`, um usuário que só enxerga o banco `agentes`, o schema da memória e a extensão `vector`. O checkpointer e o store do LangGraph usam as versões Postgres (`langgraph-checkpoint-postgres`), conferidas no plano.
 
-Suposto pelo agente, a confirmar no aval: restrição como lista de tickers declarada; teses no YAML; `dimensions=1536`; um namespace por `investidor_id`.
+Decidido pelo Igor em 2026-12-10: o perfil, as restrições e as teses declaradas entram pelo YAML da carteira por ora, porque a interface do investidor vem depois; e a entrega sai em duas partes, primeiro a memória do diagnóstico e depois a conversa com o LangMem.
+
+Propostas pelo agente e aprovadas no mesmo aval: restrição como lista de tickers declarada pelo investidor, `dimensions=1536` no embedding e um namespace por `investidor_id`.
