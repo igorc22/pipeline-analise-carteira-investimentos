@@ -41,7 +41,8 @@ def simular_sem(registro: RegistroDiagnostico, perfil: PerfilInvestidor, tickers
     pesos = {t: p * 100 / total for t, p in restantes.items()} if restantes and total > 0 else {}
 
     por_setor: dict[str, float] = {}
-    for ticker, peso in pesos.items():
+    # Registro gravado antes de guardar o setor de cada ativo: sem setor nenhum, os setores ficam sem dado.
+    for ticker, peso in (pesos.items() if registro.setor_por_ativo else ()):
         setor = registro.setor_por_ativo.get(ticker, SEM_SETOR)
         por_setor[setor] = por_setor.get(setor, 0.0) + peso
 
@@ -56,7 +57,9 @@ def simular_sem(registro: RegistroDiagnostico, perfil: PerfilInvestidor, tickers
         pesos_ativos=pesos,
         pesos_setores=por_setor,
         acima_limite_ativos=[t for t, p in pesos.items() if limite_ativo is not None and p > limite_ativo],
-        acima_limite_setores=[s for s, p in por_setor.items() if limite_setor is not None and p > limite_setor],
+        acima_limite_setores=[
+            s for s, p in por_setor.items() if limite_setor is not None and s != SEM_SETOR and p > limite_setor
+        ],
         herfindahl=herfindahl,
         posicoes_efetivas=posicoes_efetivas,
         violacoes=restricoes_violadas([t for t in registro.pesos_ativos if t in pesos], perfil.restricoes),

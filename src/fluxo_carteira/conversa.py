@@ -31,6 +31,7 @@ _CONTEUDO_EXTERNO = re.compile(r"<conteudo_externo\b.*?(?:</conteudo_externo>|\Z
 _VERBO_DE_TIRAR = re.compile(r"\b(?:tirar|tiro|sem|remover)\b", re.IGNORECASE)
 _TOKEN_DE_TICKER = re.compile(r"\b[A-Za-z][A-Za-z0-9]{3}\d{1,2}\b")
 
+SETORES_SEM_DADO = "Setores sem dado: o último diagnóstico foi gravado sem o setor de cada ativo."
 SEM_DIAGNOSTICO = "Ainda não há diagnóstico gravado para este investidor: rode o diagnosticar antes."
 PEDIDO_DE_PARAGRAFO = (
     "Descreva em até três frases os números da tabela abaixo, sem comparar com a carteira atual "
@@ -99,9 +100,13 @@ def formatar_simulacao(sim: Simulacao) -> str:
         partes = [
             f"Sem {_lista(sim.removidos)}, a carteira fica assim:",
             _tabela(["Ativo", "Peso"], [":---", "---:"], [[t, _peso(p)] for t, p in ativos]),
-            _tabela(["Setor", "Peso"], [":---", "---:"], [[s, _peso(p)] for s, p in setores]),
+            (
+                _tabela(["Setor", "Peso"], [":---", "---:"], [[s, _peso(p)] for s, p in setores])
+                if setores
+                else SETORES_SEM_DADO
+            ),
             f"Acima do limite por ativo: {_lista(sim.acima_limite_ativos)}.",
-            f"Acima do limite por setor: {_lista(sim.acima_limite_setores)}.",
+            *([f"Acima do limite por setor: {_lista(sim.acima_limite_setores)}."] if setores else []),
             f"Equivalente a {_numero(sim.posicoes_efetivas, 1)} posições de mesmo peso.",
         ]
     for violacao in sim.violacoes:

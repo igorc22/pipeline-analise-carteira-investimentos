@@ -296,3 +296,14 @@ def test_extrair_teses_sem_mensagem_do_investidor_nao_chama_o_gerente(monkeypatc
     monkeypatch.setattr(conversa, "create_memory_manager", fabrica)
 
     assert extrair_teses(FakeListChatModel(responses=["x"]), [AIMessage("tabela")]) == []
+
+
+def test_formatacao_com_setores_sem_dado():
+    from fluxo_carteira.conversa import SETORES_SEM_DADO, formatar_simulacao
+    from fluxo_carteira.simulacao import Simulacao
+
+    sim = Simulacao(["A"], [], {"B": 60.0, "C": 40.0}, {}, [], [], 0.52, 1.923077, [])
+    texto = formatar_simulacao(sim)
+    assert SETORES_SEM_DADO in texto
+    assert "Acima do limite por setor" not in texto
+

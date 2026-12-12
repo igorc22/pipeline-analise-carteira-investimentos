@@ -51,12 +51,13 @@ def test_ativo_sem_setor_vai_para_sem_setor():
     assert sim.pesos_setores == pytest.approx({"Petróleo": 60.0, SEM_SETOR: 40.0})
 
 
-def test_registro_antigo_sem_setores_manda_tudo_para_sem_setor():
+def test_registro_antigo_sem_setores_deixa_os_setores_sem_dado():
+    # Antes da entrega 2 o registro não guardava o setor: agrupar tudo em "Sem setor" daria 100% num setor só.
     registro = _registro({"PETR4": 60.0, "ITUB4": 40.0})
 
     sim = simular_sem(registro, _perfil(), [])
 
-    assert sim.pesos_setores == pytest.approx({SEM_SETOR: 100.0})
+    assert sim.pesos_setores == {}
 
 
 def test_limite_de_ativo_marca_o_que_passa_do_limite():
@@ -123,3 +124,29 @@ def test_sem_ativo_sobrando_pesos_vazios_e_concentracao_none():
     assert sim.pesos_setores == {}
     assert sim.herfindahl is None
     assert sim.posicoes_efetivas is None
+
+
+def test_registro_sem_setor_deixa_setores_sem_dado_e_sem_limite():
+    from fluxo_carteira.memoria import RegistroDiagnostico
+    from fluxo_carteira.modelos import PerfilInvestidor
+    from fluxo_carteira.simulacao import simular_sem
+
+    registro = RegistroDiagnostico(data="2026-12-10", sessao=None, pesos_ativos={"A": 50.0, "B": 30.0, "C": 20.0})
+    perfil = PerfilInvestidor(investidor_id="x", limite_setor_pct=30.0)
+    sim = simular_sem(registro, perfil, ["A"])
+    assert sim.pesos_setores == {}
+    assert sim.acima_limite_setores == []
+
+
+def test_sem_setor_nunca_fica_acima_do_limite():
+    from fluxo_carteira.memoria import RegistroDiagnostico
+    from fluxo_carteira.modelos import PerfilInvestidor
+    from fluxo_carteira.simulacao import SEM_SETOR, simular_sem
+
+    registro = RegistroDiagnostico(
+        data="2026-12-10", sessao=None, pesos_ativos={"A": 50.0, "B": 50.0}, setor_por_ativo={"A": "Energia"}
+    )
+    sim = simular_sem(registro, PerfilInvestidor(investidor_id="x", limite_setor_pct=10.0), [])
+    assert sim.pesos_setores[SEM_SETOR] == 50.0
+    assert sim.acima_limite_setores == ["Energia"]
+
