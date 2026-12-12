@@ -94,6 +94,7 @@ Regras:
    - `## Restrições declaradas`, só quando o perfil tem restrição: uma linha por restrição, "<nome>: <tickers separados por vírgula> na carteira." ou "<nome>: nenhuma posição da carteira."
    - `## Teses declaradas`, só quando há tese: uma linha por tese, `- <ticker>: "<texto>"`, e, com indicador, " <rótulo>: <antes> no diagnóstico anterior, <agora> agora." Rótulos: `Dividend yield` e `ROE` em percentual (`_peso`), `P/L` com duas casas. Valor ausente vira `sem dado`.
 3. Nenhuma frase avalia a tese, a restrição ou a diferença.
+4. Revisado pelo `revisor-regulatorio` em 2026-12-10, sem achado. O texto da tese aparece entre aspas como o investidor declarou e não passa pelo detector, porque é dele e não do projeto; se ele escrever "vou vender se cair", o relatório mostra a frase dele, citada.
 
 Testes de saída exata para os três blocos, com os números de um caso pequeno escrito no teste (`# cobre: 2026-12-10-memoria-da-carteira CA1`, `CA2` e `CA3`), e `achar_recomendacao` sobre o texto dando `[]`. O principal chama o `revisor-regulatorio` antes do commit.
 
@@ -106,6 +107,8 @@ Regras:
 1. `construir_grafo(mcp, a2a, store=None)`. Com `store`, um nó `ler_memoria` (antes de `calcular_pesos`) lê o último diagnóstico e grava o perfil e as teses; `coletar_mercado` busca também os indicadores das teses; `calcular_pesos` monta o `ContextoDeMemoria`; e um nó `gravar_memoria`, depois de `montar_relatorio`, grava o `RegistroDiagnostico` de agora. Sem `store`, o grafo é o de hoje.
 2. A CLI lê `CARTEIRA_MEMORIA_URL`. Com ela, abre `abrir_store(url, criar_embeddings())` e passa o store ao grafo. Sem ela, roda sem memória e o relatório ganha o aviso "memória desligada: CARTEIRA_MEMORIA_URL não definida".
 3. O compose da carteira não muda a URL: ela vem do `.env`, que já entra por `env_file`.
+4. `ler_memoria` e `gravar_memoria` são nós `def`, síncronos. O `PostgresStore` é síncrono e o `put` de tese chama o embedding por HTTP; com nó síncrono, o LangGraph o roda numa thread e não trava o laço assíncrono das análises A2A.
+5. `gravar_memoria` só grava se o relatório foi montado, com a data de hoje (`date.today().isoformat()`) e a sessão de `sessao_atual()`.
 
 Testes: o grafo com os dois servidores falsos e um `InMemoryStore`, rodado duas vezes com cotações diferentes, traz no segundo relatório a seção de diferença e grava dois registros no histórico (`# cobre: 2026-12-10-memoria-da-carteira CA1`); sem store, a saída é a de hoje.
 

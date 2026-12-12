@@ -3,9 +3,11 @@
 from dataclasses import replace
 
 from fluxo_carteira.a2a_b3 import ResultadoAnalise
+from fluxo_carteira.comparacao import diferenca_de_pesos, restricoes_violadas
 from fluxo_carteira.linguagem import achar_recomendacao
+from fluxo_carteira.memoria import ContextoDeMemoria, RegistroDiagnostico
 from fluxo_carteira.metricas import Concentracao, ParCorrelacao, RiscoDaCarteira
-from fluxo_carteira.modelos import Carteira, PerfilInvestidor, Posicao
+from fluxo_carteira.modelos import Carteira, PerfilInvestidor, Posicao, Restricao, Tese
 from fluxo_carteira.pesos import peso_por_ativo, peso_por_setor
 from fluxo_carteira.relatorio import (
     AVISO_FIXO,
@@ -16,6 +18,38 @@ from fluxo_carteira.relatorio import (
 
 COTACOES = {"VALE3": 65.0, "ITUB4": 35.0}
 SETORES = {"VALE3": "Materiais Básicos", "ITUB4": "Serviços Financeiros"}
+
+PESOS_ANTERIORES = {"VALE3": 59.5, "ITUB4": 40.5, "CMIG4": 2.0}
+PESOS_SETORES_ANTERIORES = {"Materiais Básicos": 59.5, "Serviços Financeiros": 40.5}
+
+BLOCO_DIFERENCA = """## Desde o último diagnóstico
+
+Comparado com o diagnóstico de 03/12/2026.
+
+| Ativo | Antes | Agora | Diferença |
+| :--- | ---: | ---: | ---: |
+| CMIG4 | 2,0% | - | - |
+| ITUB4 | 40,5% | 35,0% | -5,5 p.p. |
+| VALE3 | 59,5% | 65,0% | +5,5 p.p. |
+
+| Setor | Antes | Agora | Diferença |
+| :--- | ---: | ---: | ---: |
+| Materiais Básicos | 59,5% | 65,0% | +5,5 p.p. |
+| Serviços Financeiros | 40,5% | 35,0% | -5,5 p.p. |"""
+
+BLOCO_RESTRICOES = """## Restrições declaradas
+
+- sem estatais: VALE3 na carteira.
+- sem bancos: nenhuma posição da carteira."""
+
+BLOCO_TESES = """## Teses declaradas
+
+- VALE3: "Minério em alta."
+- ITUB4: "Dividend pagador." Dividend yield: 4,1% no diagnóstico anterior, 4,3% agora."""
+
+BLOCO_PRIMEIRO_DIAGNOSTICO = """## Desde o último diagnóstico
+
+Este é o primeiro diagnóstico gravado para este investidor."""
 
 CONCENTRACAO = Concentracao(0.0837, 11.946, 44.21)
 
@@ -140,6 +174,7 @@ def _relatorio(
     avisos: list[str] | None = None,
     concentracao: Concentracao | None = None,
     risco: RiscoDaCarteira | None = None,
+    memoria: ContextoDeMemoria | None = None,
 ) -> str:
     carteira = carteira or _carteira()
     limite_ativo = carteira.perfil.limite_ativo_pct
@@ -151,8 +186,91 @@ def _relatorio(
     if avisos is None:
         avisos = ["ITUB4: análise falhou: Erro ao analisar ITUB4: RuntimeError"]
     return montar_relatorio(
-        carteira, ativos, setores, analises, avisos, concentracao=concentracao, risco=risco
+        carteira,
+        ativos,
+        setores,
+        analises,
+        avisos,
+        concentracao=concentracao,
+        risco=risco,
+        memoria=memoria,
     )
+
+
+def _memoria() -> ContextoDeMemoria:
+    restricoes = [
+        Restricao(nome="sem estatais", tickers=["BBAS3", "VALE3"]),
+        Restricao(nome="sem bancos", tickers=["BBDC4"]),
+    ]
+    teses = [
+        Tese(ticker="VALE3", texto="Minério em alta."),
+        Tese(ticker="ITUB4", texto="Dividend pagador.", indicador="dividend_yield"),
+    ]
+    anterior = RegistroDiagnostico(
+        data="2026-12-03",
+        sessao=None,
+        pesos_ativos=PESOS_ANTERIORES,
+        pesos_setores=PESOS_SETORES_ANTERIORES,
+        indicadores={"ITUB4": {"dividend_yield": 4.1}},
+    )
+    return ContextoDeMemoria(
+        anterior=anterior,
+        diferencas_ativos=diferenca_de_pesos(PESOS_ANTERIORES, {"VALE3": 65.0, "ITUB4": 35.0}),
+        diferencas_setores=diferenca_de_pesos(
+            PESOS_SETORES_ANTERIORES, {"Materiais Básicos": 65.0, "Serviços Financeiros": 35.0}
+        ),
+        violacoes=restricoes_violadas(["VALE3", "ITUB4"], restricoes),
+        teses=teses,
+        indicadores_agora={"ITUB4": {"dividend_yield": 4.3}},
+    )
+
+
+SAIDA_COM_MEMORIA = SAIDA_ESPERADA.replace(
+    "## Análise por ação",
+    BLOCO_DIFERENCA + "\n\n" + BLOCO_RESTRICOES + "\n\n" + BLOCO_TESES + "\n\n## Análise por ação",
+)
+
+
+# cobre: 2026-12-10-memoria-da-carteira CA1
+def test_saida_com_memoria_exata():
+    assert _relatorio(memoria=_memoria()) == SAIDA_COM_MEMORIA
+
+
+# cobre: 2026-12-10-memoria-da-carteira CA1
+def test_diferenca_desde_o_ultimo_diagnostico_exata():
+    texto = _relatorio(memoria=_memoria())
+    assert BLOCO_DIFERENCA + "\n\n## Restrições declaradas" in texto
+
+
+# cobre: 2026-12-10-memoria-da-carteira CA2
+def test_restricoes_declaradas_exatas():
+    texto = _relatorio(memoria=_memoria())
+    assert BLOCO_RESTRICOES + "\n\n## Teses declaradas" in texto
+
+
+# cobre: 2026-12-10-memoria-da-carteira CA3
+def test_teses_declaradas_exatas():
+    texto = _relatorio(memoria=_memoria())
+    assert BLOCO_TESES + "\n\n## Análise por ação" in texto
+
+
+def test_primeiro_diagnostico_gravado():
+    sem_anterior = ContextoDeMemoria(
+        anterior=None,
+        diferencas_ativos=[],
+        diferencas_setores=[],
+        violacoes=[],
+        teses=[],
+        indicadores_agora={},
+    )
+    texto = _relatorio(memoria=sem_anterior)
+    assert BLOCO_PRIMEIRO_DIAGNOSTICO + "\n\n## Análise por ação" in texto
+    assert "## Restrições declaradas" not in texto
+    assert "## Teses declaradas" not in texto
+
+
+def test_secoes_de_memoria_nao_tem_linguagem_de_recomendacao():
+    assert achar_recomendacao(_relatorio(memoria=_memoria())) == []
 
 
 # cobre: 2026-11-16-carteira-diagnostico CA5

@@ -13,6 +13,7 @@ from langchain_core.embeddings import Embeddings
 from langgraph.store.base import BaseStore
 from langgraph.store.postgres import PostgresStore
 
+from fluxo_carteira.comparacao import Diferenca, Violacao
 from fluxo_carteira.modelos import PerfilInvestidor, Tese
 
 ORIGENS = frozenset({"investidor", "codigo"})
@@ -30,6 +31,18 @@ class RegistroDiagnostico:
     pesos_setores: dict[str, float] = field(default_factory=dict)
     indicadores: dict[str, dict[str, float]] = field(default_factory=dict)
     metricas: dict[str, float | None] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ContextoDeMemoria:
+    """O que o relatório mostra da memória: o diagnóstico anterior, as diferenças, as restrições e as teses de agora."""
+
+    anterior: RegistroDiagnostico | None
+    diferencas_ativos: list[Diferenca]
+    diferencas_setores: list[Diferenca]
+    violacoes: list[Violacao]
+    teses: list[Tese]
+    indicadores_agora: dict[str, dict[str, float]]
 
 
 def namespace(investidor_id: str, parte: str) -> tuple[str, ...]:

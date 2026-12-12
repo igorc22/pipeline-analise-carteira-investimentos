@@ -6,9 +6,11 @@ antes de entrar no relatório, porque o pipeline pode trazer trecho de notícia 
 """
 
 from fluxo_carteira.a2a_b3 import ResultadoAnalise
+from fluxo_carteira.comparacao import Diferenca, Violacao
 from fluxo_carteira.linguagem import achar_recomendacao
+from fluxo_carteira.memoria import ContextoDeMemoria
 from fluxo_carteira.metricas import Concentracao, RiscoDaCarteira
-from fluxo_carteira.modelos import TICKER_B3, Carteira
+from fluxo_carteira.modelos import TICKER_B3, Carteira, Tese
 from fluxo_carteira.pesos import SEM_SETOR, ResultadoAtivos, ResultadoSetores
 
 ROTULO = "[Diagnóstico da Carteira]"
@@ -312,6 +314,99 @@ def _secao_concentracao_e_risco(
     return "\n\n".join(partes)
 
 
+ROTULOS_DE_INDICADOR = {"dividend_yield": "Dividend yield", "pl": "P/L", "roe": "ROE"}
+
+
+def _peso_ou_traco(peso_pct: float | None) -> str:
+    # Traço e não `sem dado`: o peso falta num dos diagnósticos, que é a diferença de cobertura, não de dado.
+    return _peso(peso_pct) if peso_pct is not None else "-"
+
+
+def _diferenca_pp(diferenca_pp: float | None) -> str:
+    if diferenca_pp is None:
+        return "-"
+    # Arredonda antes do sinal, para `-0,04` sair como `0,0 p.p.` e não como `-0,0 p.p.`.
+    arredondada = round(diferenca_pp, 1)
+    if arredondada == 0:
+        return "0,0 p.p."
+    sinal = "+" if arredondada > 0 else ""
+    return f"{sinal}{_numero(arredondada, 1)} p.p."
+
+
+def _tabela_de_diferencas(rotulo: str, diferencas: list[Diferenca]) -> str:
+    linhas = [
+        [
+            diferenca.nome,
+            _peso_ou_traco(diferenca.antes_pct),
+            _peso_ou_traco(diferenca.agora_pct),
+            _diferenca_pp(diferenca.diferenca_pp),
+        ]
+        for diferenca in diferencas
+    ]
+    return _tabela([rotulo, "Antes", "Agora", "Diferença"], [":---", "---:", "---:", "---:"], linhas)
+
+
+def _secao_desde_o_ultimo(memoria: ContextoDeMemoria) -> str:
+    if memoria.anterior is None:
+        return "## Desde o último diagnóstico\n\nEste é o primeiro diagnóstico gravado para este investidor."
+    return "\n\n".join(
+        [
+            "## Desde o último diagnóstico",
+            f"Comparado com o diagnóstico de {_data_br(memoria.anterior.data)}.",
+            _tabela_de_diferencas("Ativo", memoria.diferencas_ativos),
+            _tabela_de_diferencas("Setor", memoria.diferencas_setores),
+        ]
+    )
+
+
+def _secao_restricoes(violacoes: list[Violacao]) -> str:
+    linhas = [
+        f"- {violacao.restricao}: {', '.join(violacao.tickers)} na carteira."
+        if violacao.tickers
+        else f"- {violacao.restricao}: nenhuma posição da carteira."
+        for violacao in violacoes
+    ]
+    return "## Restrições declaradas\n\n" + "\n".join(linhas)
+
+
+def _valor_do_indicador(indicador: str, valor: float | None) -> str:
+    if valor is None:
+        return SEM_DADO
+    if indicador == "pl":
+        return _numero(valor, 2)
+    return _peso(valor)
+
+
+def _linha_da_tese(tese: Tese, memoria: ContextoDeMemoria) -> str:
+    linha = f'- {tese.ticker}: "{tese.texto}"'
+    if tese.indicador is None:
+        return linha
+    antes = None
+    if memoria.anterior is not None:
+        antes = memoria.anterior.indicadores.get(tese.ticker, {}).get(tese.indicador)
+    agora = memoria.indicadores_agora.get(tese.ticker, {}).get(tese.indicador)
+    rotulo = ROTULOS_DE_INDICADOR[tese.indicador]
+    return (
+        f"{linha} {rotulo}: {_valor_do_indicador(tese.indicador, antes)} no diagnóstico anterior, "
+        f"{_valor_do_indicador(tese.indicador, agora)} agora."
+    )
+
+
+def _secao_teses(memoria: ContextoDeMemoria) -> str:
+    linhas = [_linha_da_tese(tese, memoria) for tese in memoria.teses]
+    return "## Teses declaradas\n\n" + "\n".join(linhas)
+
+
+def _secoes_de_memoria(memoria: ContextoDeMemoria) -> list[str]:
+    """Diferença desde o último diagnóstico, e as restrições e teses só quando o perfil as declara."""
+    secoes = [_secao_desde_o_ultimo(memoria)]
+    if memoria.violacoes:
+        secoes.append(_secao_restricoes(memoria.violacoes))
+    if memoria.teses:
+        secoes.append(_secao_teses(memoria))
+    return secoes
+
+
 def _aviso_limpo(aviso: str) -> str:
     """O aviso como veio, ou a frase de omissão, que mantém o ticker para o investidor saber qual ativo foi."""
     if not achar_recomendacao(aviso):
@@ -330,8 +425,9 @@ def montar_relatorio(
     avisos: list[str],
     concentracao: Concentracao | None = None,
     risco: RiscoDaCarteira | None = None,
+    memoria: ContextoDeMemoria | None = None,
 ) -> str:
-    """Texto do relatório da carteira, com o rótulo, o aviso fixo e as seções. Concentração e risco entram só quando algum deles vem."""
+    """Texto do relatório da carteira, com o rótulo, o aviso fixo e as seções. Concentração, risco e memória entram só quando vêm."""
     secao_analises, avisos_omissao = _secao_analises(carteira, analises)
     # Avisos trazem texto de fora (erro do pipeline e do MCP). Cada um é checado sozinho
     # para que só o contaminado seja omitido e os outros fiquem.
@@ -347,6 +443,8 @@ def montar_relatorio(
     ]
     if concentracao is not None or risco is not None:
         paragrafos.append(_secao_concentracao_e_risco(concentracao, risco))
+    if memoria is not None:
+        paragrafos += _secoes_de_memoria(memoria)
     paragrafos += [
         secao_analises,
         f"## Avisos\n\n{secao_avisos}",
