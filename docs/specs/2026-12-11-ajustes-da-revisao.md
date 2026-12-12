@@ -1,6 +1,6 @@
 # Spec: ajustes da revisão de 2026-12-10 nos cinco repositórios
 
-Status: implementada (2026-12-11, sem a etapa das imagens; aval do Igor em 2026-12-11, com as recomendações das seis decisões)
+Status: implementada (2026-12-11, com a etapa das imagens; aval do Igor em 2026-12-11, com as recomendações das seis decisões)
 Data: 2026-12-11
 Plano: `docs/planos/2026-12-11-ajustes-da-revisao.md`
 
@@ -136,4 +136,4 @@ Esta é a última fatia, pela skill `curar-memoria`. Onde aparece `<HEAD do ...>
 7. Os quatro rascunhos de 2026-12-10 em `docs/specs/` não existem.
 8. Nenhum commit da `main` da carteira tem data de autor anterior à de um dos pais.
 9. O plano registra, para cada vizinho, o merge da fatia, os arquivos locais ajustados sem commit e a saída do comando de conferência daquele repositório (a suíte de testes para o MCP e os dois pipelines, e `docker compose config -q` para o `litellm`).
-10. Pendente: etapa das imagens, depois do texto. O plano registra, para cada imagem desta spec, se foi trocada e em qual commit, ou se continua pendente, e por quê.
+10. Etapa das imagens, depois do texto. O plano registra, para cada imagem desta spec, se foi trocada e em qual commit, ou se continua pendente, e por quê.

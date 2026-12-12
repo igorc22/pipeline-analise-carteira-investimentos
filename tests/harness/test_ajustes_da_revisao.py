@@ -97,3 +97,18 @@ def test_fatias_dos_vizinhos_registradas(raiz):
     registro = _secao(_ler(raiz, "docs/planos/2026-12-11-ajustes-da-revisao.md"), "## Registro")
     for fatia in ("F2", "F3", "F4", "F5"):
         assert f"{fatia} feita: merge" in registro, fatia
+
+
+# cobre: 2026-12-11-ajustes-da-revisao CA10
+def test_imagens_da_revisao_registradas(raiz):
+    registro = _secao(_ler(raiz, "docs/planos/2026-12-11-ajustes-da-revisao.md"), "## Registro")
+    assert "Imagens, segunda parte" in registro
+    for imagem in (
+        "litellm/docs/img/litellm-arquitetura.png",
+        "litellm/docs/img/litellm-ui-agents.png",
+        "mcp-server-b3-finance/docs/imagens/arquitetura-mcp.png",
+        "mcp-server-b3-finance/docs/imagens/litellm-mcp-tools.png",
+        "pipeline-inteligencia-financeira-b3-mcp/docs/img/arquitetura.png",
+        "docs/imagens/mapa-carteira.png",
+    ):
+        assert imagem in registro, imagem
