@@ -103,6 +103,28 @@ def test_historico_usa_data_e_sessao_na_chave():
     assert store.get(ns, "2026-12-11") is not None
 
 
+def test_setor_por_ativo_volta_do_store():
+    store = _store_com_indice()
+    registro = RegistroDiagnostico(
+        data="2026-12-10", sessao=None, pesos_ativos={"VALE3": 100.0}, setor_por_ativo={"VALE3": "Mineração"}
+    )
+
+    gravar_diagnostico(store, "ana", registro)
+
+    assert ler_ultimo_diagnostico(store, "ana").setor_por_ativo == {"VALE3": "Mineração"}
+
+
+def test_registro_antigo_sem_setor_por_ativo_continua_sendo_lido():
+    store = _store_com_indice()
+    antigo = {"data": "2026-12-09", "sessao": None, "pesos_ativos": {"VALE3": 100.0}}
+    store.put(namespace("ana", "diagnosticos"), "ultimo", antigo, index=False)
+
+    registro = ler_ultimo_diagnostico(store, "ana")
+
+    assert registro.pesos_ativos == {"VALE3": 100.0}
+    assert registro.setor_por_ativo == {}
+
+
 def test_ler_ultimo_sem_nada_gravado_devolve_none():
     assert ler_ultimo_diagnostico(_store_com_indice(), "ana") is None
 

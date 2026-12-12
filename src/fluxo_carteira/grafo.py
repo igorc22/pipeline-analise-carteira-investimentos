@@ -207,6 +207,7 @@ def construir_grafo(mcp: ClienteMCP, a2a: ClienteA2A, store: BaseStore | None = 
             pesos_setores=_pesos_com_dado({g.setor: g.peso_pct for g in estado["pesos_setor"].grupos}),
             indicadores=estado.get("indicadores", {}),
             metricas=_metricas_do_registro(estado.get("concentracao"), estado.get("risco")),
+            setor_por_ativo={t: s.setor for t, s in estado["setores"].items() if s.setor is not None},
         )
         gravar_diagnostico(store, estado["carteira"].perfil.investidor_id, registro)
         return {}

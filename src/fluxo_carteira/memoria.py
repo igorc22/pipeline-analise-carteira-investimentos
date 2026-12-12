@@ -31,6 +31,8 @@ class RegistroDiagnostico:
     pesos_setores: dict[str, float] = field(default_factory=dict)
     indicadores: dict[str, dict[str, float]] = field(default_factory=dict)
     metricas: dict[str, float | None] = field(default_factory=dict)
+    # Default vazio para registro gravado antes deste campo existir.
+    setor_por_ativo: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

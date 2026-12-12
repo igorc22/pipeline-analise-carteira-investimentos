@@ -220,6 +220,15 @@ async def test_grafo_traz_a_secao_de_risco(servidor_mcp, servidor_a2a):
         assert f"### {ticker}" in texto
 
 
+@pytest.mark.asyncio
+async def test_diagnostico_gravado_leva_o_setor_de_cada_ativo(servidor_mcp, servidor_a2a):
+    store = _store_de_memoria()
+    with sessao_da_execucao("s-1"):
+        await _rodar(servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}), store=store)
+    gravado = store.get(("investidor", "teste", "diagnosticos"), "ultimo").value
+    assert gravado["setor_por_ativo"] == {"VALE3": "Mineração", "ITUB4": "Mineração"}
+
+
 # cobre: 2026-12-10-memoria-da-carteira CA1
 @pytest.mark.asyncio
 async def test_segundo_diagnostico_compara_com_o_primeiro(servidor_mcp, servidor_a2a):
