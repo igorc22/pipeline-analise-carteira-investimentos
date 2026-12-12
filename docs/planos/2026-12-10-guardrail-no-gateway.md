@@ -61,6 +61,15 @@ Conferido em 2026-12-10, no container `litellm-litellm-1` (LiteLLM 1.109.1):
 5. README do `litellm` com a sequência para quem clona (`.env` a partir do `.env.example`, `docker network create`, `up`, migração e bootstrap) e uma tabela do que cada projeto vizinho precisa no próprio `.env`. Os READMEs dos vizinhos ganham uma linha apontando para essa sequência, cada um no fluxo do seu repositório.
 6. Só depois de a G6 passar e com o aval do Igor, o gateway em uso passa a ser recriado a partir do arquivo e do script.
 
+## Andamento
+
+Em 2026-12-10, no ramo `feat/bootstrap-do-gateway` do `litellm`:
+
+- G4 feita: `bootstrap/inventario.md`, com o servidor MCP, os dois agentes, o time, as duas chaves e as lacunas dos `.env.example` (a `LANGSMITH_TENANT_ID` no `litellm` e a `CARTEIRA_MEMORIA_URL` na carteira, as duas já acrescentadas).
+- G5 feita: o servidor e os agentes em `servidores.yaml`, o time e as chaves no script `bootstrap/bootstrap.py`, descritos em `bootstrap/gateway.yaml`. No gateway em uso, o script em modo de simulação disse "igual" para os três itens, e a conferência achou o servidor e os dois agentes.
+- G6 feita: num gateway isolado (`bootstrap/teste/rodar.sh`), a primeira execução falhou porque o time também precisa liberar o servidor MCP, uma permissão marcada pela interface que o inventário não tinha. Com ela, o bootstrap criou o time e as chaves, a segunda execução não mudou nada e o servidor e os agentes vieram do arquivo. O gateway de teste foi derrubado com o volume.
+- Falta: a G1 (o juiz, pelo Igor), a G2 e a G3; passar o gateway em uso para o arquivo, com o aval do Igor (o cadastro da interface sai do banco, e o bootstrap repõe a permissão das chaves com o id novo dos agentes); e o README do `pipeline-inteligencia-financeira-b3-mcp`, que ainda ensina o cadastro à mão, com autorização do Igor para mexer nele.
+
 ## Depois da medição
 
 Com os números da G2, o Igor decide se o juiz passa a bloquear, e em qual momento: só sobre a resposta da conversa, ou também sobre a extração de teses. Isso vira uma decisão em `docs/decisoes/`.

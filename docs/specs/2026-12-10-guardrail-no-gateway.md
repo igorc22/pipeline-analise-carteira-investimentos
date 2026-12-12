@@ -34,9 +34,9 @@ Junto com isso, tirar do banco do gateway tudo o que foi configurado pela interf
 1. Pendente. O guardrail aparece na listagem do gateway ligado só à chave `carteira_b3`, em modo que só registra, e uma chamada com a chave do pipeline não passa por ele.
 2. Pendente. Um conjunto de textos com resposta conhecida (as recomendações que o detector pega, o juízo implícito dos relatórios reais e textos neutros do relatório e da conversa) passa pelo juiz, e o resultado (marcou, não marcou, custo e latência a mais) fica registrado no plano, ao lado do que o detector em código achou nos mesmos textos.
 3. Pendente. A configuração está no `config.yaml` do `litellm`, e o gateway sobe com ela sem o cadastro da interface.
-4. Pendente. Existe um inventário, com a origem de cada item (interface, API ou arquivo), de tudo o que o gateway precisa para os projetos funcionarem: servidores MCP e a lista de tools de cada um, agentes A2A, chaves com aliases de modelo, tools, agentes e orçamento, o guardrail e a migração do Postgres.
-5. Pendente. Num gateway limpo, subido à parte com outro nome de projeto do compose e volume próprio (sem tocar no de uso), o bootstrap deixa tudo igual ao inventário, e uma segunda execução não muda nada.
-6. Pendente. O README do `litellm` tem a sequência para quem clona: `.env`, `up`, migração do Postgres e bootstrap, com o que cada projeto vizinho precisa ter no próprio `.env`.
+4. Existe um inventário, com a origem de cada item (interface, API ou arquivo), de tudo o que o gateway precisa para os projetos funcionarem: servidores MCP e a lista de tools de cada um, agentes A2A, chaves com aliases de modelo, tools, agentes e orçamento, o guardrail e a migração do Postgres.
+5. Num gateway limpo, subido à parte com outro nome de projeto do compose e volume próprio (sem tocar no de uso), o bootstrap deixa tudo igual ao inventário, e uma segunda execução não muda nada.
+6. O README do `litellm` tem a sequência para quem clona: `.env`, `up`, migração do Postgres e bootstrap, com o que cada projeto vizinho precisa ter no próprio `.env`.
 
 ## Decisões e suposições
 
