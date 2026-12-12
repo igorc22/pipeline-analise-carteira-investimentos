@@ -27,6 +27,7 @@ from fluxo_carteira.memoria import (
     gravar_diagnostico,
     gravar_perfil,
     gravar_teses,
+    ler_teses_da_conversa,
     ler_ultimo_diagnostico,
 )
 from fluxo_carteira.metricas import (
@@ -86,6 +87,7 @@ class EstadoCarteira(TypedDict, total=False):
     relatorio: str
     anterior: RegistroDiagnostico | None
     indicadores: dict[str, dict[str, float]]
+    teses_conversa: list[dict[str, Any]]
     memoria: ContextoDeMemoria
 
 
@@ -127,6 +129,7 @@ def _contexto_de_memoria(estado: EstadoCarteira, ativos: ResultadoAtivos, pesos_
         violacoes=restricoes_violadas([p.ticker for p in carteira.posicoes], carteira.perfil.restricoes),
         teses=carteira.perfil.teses,
         indicadores_agora=estado.get("indicadores", {}),
+        teses_conversa=estado.get("teses_conversa", []),
     )
 
 
@@ -157,7 +160,10 @@ def construir_grafo(mcp: ClienteMCP, a2a: ClienteA2A, store: BaseStore | None = 
         perfil = estado["carteira"].perfil
         gravar_perfil(store, perfil)
         gravar_teses(store, perfil.investidor_id, perfil.teses)
-        return {"anterior": ler_ultimo_diagnostico(store, perfil.investidor_id)}
+        return {
+            "anterior": ler_ultimo_diagnostico(store, perfil.investidor_id),
+            "teses_conversa": ler_teses_da_conversa(store, perfil.investidor_id),
+        }
 
     def distribuir(estado: EstadoCarteira) -> list[Send]:
         return [Send("analisar_ativo", {"ticker": p.ticker}) for p in estado["carteira"].posicoes]
@@ -207,6 +213,7 @@ def construir_grafo(mcp: ClienteMCP, a2a: ClienteA2A, store: BaseStore | None = 
             pesos_setores=_pesos_com_dado({g.setor: g.peso_pct for g in estado["pesos_setor"].grupos}),
             indicadores=estado.get("indicadores", {}),
             metricas=_metricas_do_registro(estado.get("concentracao"), estado.get("risco")),
+            setor_por_ativo={t: s.setor for t, s in estado["setores"].items() if s.setor is not None},
         )
         gravar_diagnostico(store, estado["carteira"].perfil.investidor_id, registro)
         return {}

@@ -17,6 +17,7 @@ from fluxo_carteira.grafo import (
     diagnosticar,
 )
 from fluxo_carteira.mcp_b3 import ClienteMCP
+from fluxo_carteira.memoria import gravar_teses_da_conversa
 from fluxo_carteira.modelos import Carteira, PerfilInvestidor, Posicao, Tese
 from fluxo_carteira.rastreio import sessao_da_execucao
 from fluxo_carteira.relatorio import AVISO_FIXO
@@ -220,6 +221,15 @@ async def test_grafo_traz_a_secao_de_risco(servidor_mcp, servidor_a2a):
         assert f"### {ticker}" in texto
 
 
+@pytest.mark.asyncio
+async def test_diagnostico_gravado_leva_o_setor_de_cada_ativo(servidor_mcp, servidor_a2a):
+    store = _store_de_memoria()
+    with sessao_da_execucao("s-1"):
+        await _rodar(servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}), store=store)
+    gravado = store.get(("investidor", "teste", "diagnosticos"), "ultimo").value
+    assert gravado["setor_por_ativo"] == {"VALE3": "Mineração", "ITUB4": "Mineração"}
+
+
 # cobre: 2026-12-10-memoria-da-carteira CA1
 @pytest.mark.asyncio
 async def test_segundo_diagnostico_compara_com_o_primeiro(servidor_mcp, servidor_a2a):
@@ -260,3 +270,11 @@ async def test_sem_store_o_relatorio_nao_tem_secao_de_memoria(servidor_mcp, serv
     texto = await _rodar(servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}, teses))
     assert "## Desde o último diagnóstico" not in texto
     assert "## Teses declaradas" not in texto
+
+
+@pytest.mark.asyncio
+async def test_teses_ditas_em_conversa_aparecem_no_relatorio(servidor_mcp, servidor_a2a):
+    store = _store_de_memoria()
+    gravar_teses_da_conversa(store, "teste", ["Vou manter a EGIE3 pelos dividendos."], "2026-12-10")
+    texto = await _rodar(servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}), store=store)
+    assert '- registrada a partir da conversa de 10/12/2026: Vou manter a EGIE3 pelos dividendos.' in texto

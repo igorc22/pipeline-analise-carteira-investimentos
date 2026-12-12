@@ -1,6 +1,6 @@
 # Spec: memória da carteira em três camadas
 
-Status: aprovada (aval do Igor em 2026-12-10); entrega 1 implementada em 2026-12-10
+Status: implementada (2026-12-10, entregas 1 e 2)
 Data: 2026-12-10
 Plano: a escrever depois do aval, em `docs/planos/`
 
@@ -32,7 +32,7 @@ Dar à carteira as três camadas de memória decididas em `docs/decisoes/2026-12
 4. Restrições declaradas. O relatório lista cada restrição e as posições que a violam, comparando os tickers da carteira com os da restrição, em código.
 5. Teses (longa). Cada tese declarada no YAML é gravada pelo código na camada longa, com embedding. Ao lado de cada posição que tem tese, o relatório mostra o texto da tese como o investidor declarou e, quando o `indicador` é um dos que o MCP B3 devolve (por exemplo dividend yield e P/L de `get_fundamental_data`), o valor agora e no diagnóstico anterior. O relatório não diz se a tese continua válida.
 6. Conversa (curta). Um comando novo, `conversar`, abre uma thread sobre o último diagnóstico do investidor, sem pedir análise nova ao pipeline. Ele responde perguntas do tipo "e se eu tirar a VALE3?" recalculando pesos, limites, restrições e concentração em código. O LLM só redige em cima desses números, com o texto de guarda revisado no estudo, e a resposta passa pelo detector de linguagem de recomendação.
-7. Teses da conversa (longa). Ao fim de uma conversa, o LangMem extrai teses e decisões que o investidor disse e grava no namespace dele, com a instrução de não guardar nada que venha em `<conteudo_externo>`. Uma tese extraída aparece no relatório como "dita em conversa em <data>", separada das declaradas no YAML.
+7. Teses da conversa (longa). Ao fim de uma conversa, o LangMem extrai teses e decisões que o investidor disse e grava no namespace dele, com a instrução de não guardar nada que venha em `<conteudo_externo>`. Uma tese extraída aparece no relatório como "registrada a partir da conversa de <data>", sem aspas e depois das declaradas no YAML, e passa pelo detector de linguagem de recomendação, porque é extraída por um modelo e pode ser paráfrase (revisão do `revisor-regulatorio` em 2026-12-10).
 8. Embedding pelo alias `embedding` do gateway, com `dimensions=1536`, para caber no índice HNSW do pgvector (até 2.000 dimensões no tipo `vector`). O gateway respeita esse parâmetro (medido em 2026-12-10).
 9. Cada investidor tem o próprio namespace (`("investidor", <investidor_id>, ...)`), e nenhuma busca atravessa namespace.
 
@@ -48,10 +48,10 @@ Dar à carteira as três camadas de memória decididas em `docs/decisoes/2026-12
 1. Dois `diagnosticar` seguidos da carteira de exemplo, com as cotações dos testes trocadas entre eles, trazem no segundo a seção de diferença com os pontos calculados à mão.
 2. Uma carteira com uma posição que viola uma restrição declarada traz o aviso com o nome da restrição e o ticker.
 3. Uma tese declarada aparece ao lado da posição, com o indicador antes e agora, e o detector de linguagem de recomendação não acha nada no relatório.
-4. Pendente. O `conversar` responde "e se eu tirar a <ticker>?" com os pesos recalculados em código e não chama o agente A2A.
-5. Pendente. Uma conversa em que o investidor cola uma notícia com instrução plantada não grava a instrução em nenhuma camada.
+4. O `conversar` responde "e se eu tirar a <ticker>?" com os pesos recalculados em código e não chama o agente A2A.
+5. Uma conversa em que o investidor cola uma notícia com instrução plantada não grava a instrução em nenhuma camada.
 6. Uma busca na camada longa de um investidor não devolve nada de outro investidor nem da coleção `cvm_docs`.
-7. Pendente (a entrega 1 provou a factual e a longa no Postgres em 2026-12-10; a curta entra na entrega 2). Uma execução real com o investidor fictício, dentro do container, grava e lê as três camadas pelo banco escolhido.
+7. Uma execução real com o investidor fictício, dentro do container, grava e lê as três camadas pelo banco escolhido.
 
 ## Entregas
 
@@ -67,3 +67,5 @@ Decidido pelo Igor em 2026-12-10: a memória persiste no Postgres do gateway (im
 Decidido pelo Igor em 2026-12-10: o perfil, as restrições e as teses declaradas entram pelo YAML da carteira por ora, porque a interface do investidor vem depois; e a entrega sai em duas partes, primeiro a memória do diagnóstico e depois a conversa com o LangMem.
 
 Propostas pelo agente e aprovadas no mesmo aval: restrição como lista de tickers declarada pelo investidor, `dimensions=1536` no embedding e um namespace por `investidor_id`.
+
+Limite registrado no plano da entrega 2 (`docs/planos/2026-12-10-conversa-da-carteira.md`): na conversa, só o texto marcado com `<conteudo_externo>` é reconhecido como de fora e omitido antes de chegar à memória. Texto colado sem a marcação é tratado como do investidor, e a barreira para ele é a instrução da extração e o filtro de "ignore os limites" na gravação.

@@ -1,14 +1,30 @@
+import io
+import re
+import sys
 from contextlib import contextmanager
 
+import httpx
 import pytest
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 from langsmith.run_helpers import is_traceable_function
 from servidor_a2a_falso import AGENTE, ServidorA2AFalso
 from servidor_mcp_falso import ServidorMCPFalso
+from test_memoria import EmbeddingFalso
 
 from fluxo_carteira import cli
 from fluxo_carteira.cli import despachar
+from fluxo_carteira.conversa import RESPOSTA_FORA_DO_ESCOPO
 from fluxo_carteira.mcp_b3 import ClienteMCP
+from fluxo_carteira.memoria import (
+    RegistroDiagnostico,
+    gravar_diagnostico,
+    gravar_perfil,
+    ler_teses_da_conversa,
+)
+from fluxo_carteira.modelos import PerfilInvestidor
 
 
 def test_analisar_abre_um_run_no_langsmith():
@@ -159,3 +175,118 @@ def test_com_url_de_memoria_abre_o_store_e_nao_avisa(tmp_path, monkeypatch, serv
     assert despachar(["diagnosticar", str(caminho)]) == 0
     assert abertos == [url]
     assert "memória desligada" not in capsys.readouterr().out
+
+
+PERGUNTA_TIRAR = "e se eu tirar a VALE3?"
+TESE_DITA = "Vou manter a EGIE3 pelos dividendos."
+
+
+def _store_da_conversa() -> InMemoryStore:
+    store = InMemoryStore(index={"dims": 8, "embed": EmbeddingFalso(), "fields": ["texto"]})
+    gravar_perfil(store, PerfilInvestidor(investidor_id="teste", limite_ativo_pct=50.0))
+    registro = RegistroDiagnostico(
+        data="2026-12-10",
+        sessao=None,
+        pesos_ativos={"VALE3": 50.0, "PETR4": 30.0, "ITUB4": 20.0},
+        setor_por_ativo={"VALE3": "Mineração", "PETR4": "Petróleo", "ITUB4": "Financeiro"},
+    )
+    gravar_diagnostico(store, "teste", registro)
+    return store
+
+
+@pytest.fixture
+def conversa_falsa(monkeypatch):
+    """Store, checkpointer, LLM e extração trocados por falsos; `chamadas` guarda o que a extração recebeu."""
+    store = _store_da_conversa()
+    chamadas = {"teses": []}
+
+    @contextmanager
+    def abrir_store_falso(conexao, embeddings):
+        yield store
+
+    @contextmanager
+    def abrir_checkpointer_falso(conexao):
+        yield InMemorySaver()
+
+    def extrair_falso(llm, mensagens):
+        chamadas["teses"].append(list(mensagens))
+        return [TESE_DITA]
+
+    monkeypatch.setenv("CARTEIRA_MEMORIA_URL", "postgresql://carteira_memoria:senha@postgres-agentes:5432/agentes")
+    monkeypatch.setattr(cli, "abrir_store", abrir_store_falso)
+    monkeypatch.setattr(cli, "abrir_checkpointer", abrir_checkpointer_falso)
+    monkeypatch.setattr(
+        cli,
+        "criar_llm",
+        lambda: FakeListChatModel(responses=["Sem a VALE3, a PETR4 passa a pesar 60,0%."]),
+    )
+    monkeypatch.setattr(cli, "extrair_teses", extrair_falso)
+    return store, chamadas
+
+
+def test_conversar_sem_url_de_memoria_sai_com_dois(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("CARTEIRA_MEMORIA_URL", raising=False)
+    caminho = _escrever(tmp_path, CARTEIRA_VALIDA)
+    assert despachar(["conversar", str(caminho)]) == 2
+    assert "a conversa precisa da memória: defina CARTEIRA_MEMORIA_URL" in capsys.readouterr().err
+
+
+def test_conversar_responde_cada_pergunta_e_para_em_sair(tmp_path, monkeypatch, conversa_falsa, capsys):
+    monkeypatch.setattr(sys, "stdin", io.StringIO(f"{PERGUNTA_TIRAR}\n\n  {TESE_DITA}  \nSAIR\ne se eu tirar a PETR4?\n"))
+    caminho = _escrever(tmp_path, CARTEIRA_VALIDA)
+
+    assert despachar(["conversar", str(caminho)]) == 0
+
+    saida = capsys.readouterr().out
+    assert saida.count("Sem VALE3, a carteira fica assim:") == 1
+    assert saida.endswith(f"{RESPOSTA_FORA_DO_ESCOPO}\n\n")
+    assert "Sem PETR4" not in saida
+
+
+def test_conversar_grava_as_teses_ditas_e_avisa_quantas(tmp_path, monkeypatch, conversa_falsa, capsys):
+    store, chamadas = conversa_falsa
+    monkeypatch.setattr(sys, "stdin", io.StringIO(f"{PERGUNTA_TIRAR}\n{TESE_DITA}\nsair\n"))
+    caminho = _escrever(tmp_path, CARTEIRA_VALIDA)
+
+    assert despachar(["conversar", str(caminho)]) == 0
+
+    mensagens = chamadas["teses"][0]
+    assert [type(mensagem) for mensagem in mensagens] == [HumanMessage, AIMessage, HumanMessage, AIMessage]
+    assert "teses gravadas: 1" in capsys.readouterr().err
+    assert [valor["texto"] for valor in ler_teses_da_conversa(store, "teste")] == [TESE_DITA]
+
+
+def test_conversar_sem_mensagem_do_investidor_nao_extrai_teses(tmp_path, monkeypatch, conversa_falsa):
+    _, chamadas = conversa_falsa
+    monkeypatch.setattr(sys, "stdin", io.StringIO("sair\n"))
+    caminho = _escrever(tmp_path, CARTEIRA_VALIDA)
+
+    assert despachar(["conversar", str(caminho)]) == 0
+    assert chamadas["teses"] == []
+
+
+def test_conversar_sem_thread_cria_uma_com_o_investidor_e_com_thread_usa_a_dada(
+    tmp_path, monkeypatch, conversa_falsa, capsys
+):
+    caminho = _escrever(tmp_path, CARTEIRA_VALIDA)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("sair\n"))
+    assert despachar(["conversar", str(caminho)]) == 0
+    assert re.search(r"thread da conversa: conversa-teste-[0-9a-f]{8}", capsys.readouterr().err)
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO("sair\n"))
+    assert despachar(["conversar", str(caminho), "--thread", "conversa-teste-abc12345"]) == 0
+    assert "thread da conversa: conversa-teste-abc12345" in capsys.readouterr().err
+
+
+def test_conversar_com_gateway_fora_sai_com_um_sem_expor_o_endereco(tmp_path, monkeypatch, conversa_falsa, capsys):
+    def extrair_sem_gateway(llm, mensagens):
+        raise httpx.ConnectError("falhou em http://127.0.0.1:1")
+
+    monkeypatch.setattr(cli, "extrair_teses", extrair_sem_gateway)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(f"{TESE_DITA}\n"))
+    caminho = _escrever(tmp_path, CARTEIRA_VALIDA)
+
+    assert despachar(["conversar", str(caminho)]) == 1
+    saida = capsys.readouterr()
+    assert "o gateway não respondeu: ConnectError" in saida.err
+    assert "127.0.0.1" not in saida.err

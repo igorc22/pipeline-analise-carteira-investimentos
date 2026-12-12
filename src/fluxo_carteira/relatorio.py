@@ -392,17 +392,28 @@ def _linha_da_tese(tese: Tese, memoria: ContextoDeMemoria) -> str:
     )
 
 
+TESE_DE_CONVERSA_OMITIDA = "texto omitido: a frase extraída traz linguagem de recomendação"
+
+
+def _linha_de_conversa(tese: dict) -> str:
+    # A tese de conversa é extraída por um modelo e pode ser paráfrase: sai sem aspas e passa pelo detector.
+    texto = TESE_DE_CONVERSA_OMITIDA if achar_recomendacao(tese["texto"]) else tese["texto"]
+    return f"- registrada a partir da conversa de {_data_br(tese['data'])}: {texto}"
+
+
 def _secao_teses(memoria: ContextoDeMemoria) -> str:
+    # As declaradas no YAML vêm antes: são o que o investidor escreveu como plano, a conversa vem depois.
     linhas = [_linha_da_tese(tese, memoria) for tese in memoria.teses]
+    linhas += [_linha_de_conversa(tese) for tese in memoria.teses_conversa]
     return "## Teses declaradas\n\n" + "\n".join(linhas)
 
 
 def _secoes_de_memoria(memoria: ContextoDeMemoria) -> list[str]:
-    """Diferença desde o último diagnóstico, e as restrições e teses só quando o perfil as declara."""
+    """Diferença desde o último diagnóstico, e as restrições e teses só quando o perfil ou a conversa as trazem."""
     secoes = [_secao_desde_o_ultimo(memoria)]
     if memoria.violacoes:
         secoes.append(_secao_restricoes(memoria.violacoes))
-    if memoria.teses:
+    if memoria.teses or memoria.teses_conversa:
         secoes.append(_secao_teses(memoria))
     return secoes
 

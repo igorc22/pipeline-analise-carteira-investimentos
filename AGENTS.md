@@ -6,7 +6,7 @@ Este arquivo orienta agentes de código (Claude Code, Codex, Cursor e similares)
 
 Orquestrador de carteira do ecossistema B3. Ele recebe as posições de uma carteira de 10 a 15 ações, pede a análise de cada ação ao pipeline de inteligência financeira por A2A, através do gateway LiteLLM, e escreve um relatório rotulado `[Diagnóstico da Carteira]`. O perfil do investidor, a conversa em andamento e o histórico de diagnósticos ficam em três camadas de memória no Postgres do gateway.
 
-Estado atual: setup e fases 1 a 4 feitos, e a primeira entrega da memória (fase 5). O pacote `src/fluxo_carteira` lê a carteira, fala com o gateway por LLM, MCP e A2A, roda o grafo LangGraph (`grafo.py`), calcula a concentração e o risco da carteira sobre um ano de fechamentos, contra o IBOV e o CDI (`metricas.py`), e monta o relatório em código, sem LLM (`relatorio.py`). `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` faz o diagnóstico inteiro, com 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`), e rodou dentro do container em 2026-12-09. Não há `Makefile`. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
+Estado atual: setup e fases 1 a 4 feitos, e as duas entregas da memória (fase 5). O pacote `src/fluxo_carteira` lê a carteira, fala com o gateway por LLM, MCP e A2A, roda o grafo LangGraph (`grafo.py`), calcula a concentração e o risco da carteira sobre um ano de fechamentos, contra o IBOV e o CDI (`metricas.py`), e monta o relatório em código, sem LLM (`relatorio.py`). `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` faz o diagnóstico inteiro, com 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`), e rodou dentro do container em 2026-12-09. Não há `Makefile`. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
 
 O desenvolvimento é guiado por especificação. A spec fica em `docs/specs/`, o plano em `docs/planos/` (o das fases é `docs/planos/2026-11-16-fases-da-carteira.md`) e cada decisão em `docs/decisoes/`. Spec e plano levam no cabeçalho o status (rascunho, aprovada, implementada ou substituída), a data e a spec de origem, e plano só começa com a spec aprovada. Escreva esses documentos nessas pastas, em português, e não em pasta de plugin ou de ferramenta. As regras de carteira decididas são o peso de cada posição e de cada setor, comparados com os limites que o investidor declarou no perfil, e as métricas da fase 4 (`docs/specs/2026-12-09-metricas-da-carteira.md`): concentração, risco, correlação, contribuição ao risco e comparação com o IBOV e o CDI. A distância até uma alocação-alvo ainda não foi decidida, então não a implemente por conta própria, nem outra métrica fora dessa spec.
 
@@ -43,7 +43,7 @@ O que vale saber de cada contrato antes de escrever um cliente:
 - Tool que o LLM da carteira precise chamar não mora aqui. O Igor prefere acrescentá-la ao MCP B3 e manter um servidor MCP só, com a decisão final na fase 5 (ver o plano). Este repositório não registra tool local, e cálculo determinístico do grafo (peso, concentração) roda como função, sem virar tool.
 - Toda chamada A2A propaga o trace do LangSmith.
 - Texto que veio de fora (o relatório do pipeline traz trecho de notícia e de página web) entra em prompt dentro de `<conteudo_externo fonte="..." ticker="...">` e nunca é gravado na memória de longo prazo. A memória guarda o que o investidor declarou e os números que o código calculou.
-- A memória usa o checkpointer e o store do LangGraph, com o LangMem na camada longa (`docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`). A camada factual só é gravada pelo código, com origem `investidor` ou `codigo`. A memória do produto segue `docs/specs/2026-12-10-memoria-da-carteira.md`: a entrega 1 (perfil, último diagnóstico e teses no store, em `memoria.py`) está feita, e a conversa com o checkpointer e o LangMem é a entrega 2. O que já vale: três camadas (curta, factual e longa), a longa separada da `cvm_docs` do RAG, nada no `/memory` do proxy, e nenhum Postgres próprio neste repositório. Se a memória precisar de banco, é o do gateway.
+- A memória usa o checkpointer e o store do LangGraph, com o LangMem na camada longa (`docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`). A camada factual só é gravada pelo código, com origem `investidor` ou `codigo`. A memória do produto segue `docs/specs/2026-12-10-memoria-da-carteira.md`: a entrega 1 (perfil, último diagnóstico e teses no store, em `memoria.py`) e a entrega 2 (o comando `conversar`, com o checkpointer e o LangMem, em `conversa.py`) estão feitas. O que já vale: três camadas (curta, factual e longa), a longa separada da `cvm_docs` do RAG, nada no `/memory` do proxy, e nenhum Postgres próprio neste repositório. Se a memória precisar de banco, é o do gateway.
 - Carteira real é dado pessoal. O `.gitignore` e o `.dockerignore` deixam passar só `carteiras/exemplo.yaml`.
 - Não altere outro repositório do ecossistema a partir daqui sem o Igor autorizar a mudança específica.
 
@@ -63,6 +63,7 @@ docker compose config -q                   # valida o compose
 docker compose run --rm --build carteira   # a mesma conferência, de dentro da agentes-net
 docker compose run --rm carteira python -m fluxo_carteira analisar VALE3   # análise real pelo gateway, gasta chamadas de LLM
 docker compose run --rm carteira python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml   # diagnóstico real, cerca de US$ 0,16 com o cache frio
+docker compose run --rm -T carteira python -m fluxo_carteira conversar carteiras/exemplo.yaml < perguntas.txt   # conversa sobre o último diagnóstico, uma pergunta por linha; --thread ID retoma
 ```
 
 O compose não publica porta e não tem `restart`: o serviço roda uma tarefa e sai. Dentro do container, `LITELLM_BASE_URL` vale `http://litellm:4000`, definido no `environment` do compose para sobrescrever o `localhost` do `.env`.
@@ -97,6 +98,8 @@ pipeline-analise-carteira-investimentos/
 │   ├── comparacao.py        # diferença desde o último diagnóstico e restrições violadas, funções puras
 │   ├── indicadores.py       # indicadores das teses pelo get_fundamental_data do MCP B3
 │   ├── memoria.py           # perfil, diagnósticos e teses no store do LangGraph (Postgres do gateway)
+│   ├── simulacao.py         # recálculo da carteira sem ativos, a partir do último diagnóstico
+│   ├── conversa.py          # comando conversar: checkpointer, texto de guarda e extração de teses
 │   ├── grafo.py             # grafo LangGraph: coleta, análises em paralelo, pesos e relatório
 │   ├── relatorio.py         # relatório em função pura, com o detector nos textos de fora
 │   └── linguagem.py         # detector de linguagem de recomendação
