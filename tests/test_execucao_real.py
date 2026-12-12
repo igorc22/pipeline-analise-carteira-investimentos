@@ -49,3 +49,14 @@ def test_execucao_real_do_painel_registrada():
     assert '"--browser.gatherUsageStats", "false"' in compose
     assert '"127.0.0.1:8502:8501"' in compose
 
+
+
+# cobre: 2026-12-10-guardrail-no-gateway CA4
+# cobre: 2026-12-10-guardrail-no-gateway CA5
+# cobre: 2026-12-10-guardrail-no-gateway CA6
+def test_bootstrap_do_gateway_registrado():
+    plano = (RAIZ / "docs" / "planos" / "2026-12-10-guardrail-no-gateway.md").read_text(encoding="utf-8")
+    assert "G4 feita: `bootstrap/inventario.md`" in plano
+    assert "a segunda execução não mudou nada" in plano
+    exemplo = (RAIZ / ".env.example").read_text(encoding="utf-8")
+    assert "CARTEIRA_MEMORIA_URL" in exemplo
