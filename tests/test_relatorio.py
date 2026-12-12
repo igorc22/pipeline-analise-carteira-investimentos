@@ -359,6 +359,19 @@ def test_concluida_sem_relatorio_ou_com_dict_vazio_mostra_o_markdown():
     assert "### ITUB4\n\n# Análise do ITUB4\n" in texto
 
 
+def test_consolidacao_que_falhou_no_pipeline_nao_vaza_o_erro_bruto():
+    markdown = (
+        "# TOTS3\n\n> Não foi possível consolidar o relatório; seguem as respostas dos agentes.\n\n"
+        "## YFinance\nErro: OpenAIRateLimitError: Error code: 429 - Passed model=gemini-flash. "
+        "cooldown_list=['eb43951acf22ab76']\n"
+    )
+    analises = {"VALE3": ResultadoAnalise("VALE3", "concluida", markdown, None, None)}
+    texto = _relatorio(analises=analises, avisos=[])
+    assert "### VALE3\n\nanálise indisponível: o pipeline não consolidou o relatório\n" in texto
+    assert "cooldown_list" not in texto
+    assert "gemini-flash" not in texto
+
+
 # cobre: 2026-11-16-carteira-diagnostico CA7
 def test_concluida_sem_blocos_e_sem_markdown_fica_indisponivel():
     analises = {"VALE3": ResultadoAnalise("VALE3", "concluida", "   ", {"resumo": ""}, None)}

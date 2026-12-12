@@ -33,6 +33,9 @@ OMITIDO = "texto omitido: o relatório do pipeline traz linguagem de recomendaç
 AVISO_OMITIDO = "aviso omitido por linguagem de recomendação"
 
 SEM_DADO = "sem dado"
+# Frase fixa do consolidador do pipeline quando ele falha: o markdown que segue traz o erro
+# bruto de cada agente (modelo, hash do deployment), que não é análise e não vai ao relatório.
+FALHA_DE_CONSOLIDACAO = "Não foi possível consolidar o relatório"
 NAO_DECLARADO = "não declarado"
 TRADUCAO_DECIMAL = str.maketrans({",": ".", ".": ","})
 
@@ -177,7 +180,10 @@ def _texto_da_analise(analise: ResultadoAnalise | None) -> str:
         blocos = _blocos_do_relatorio(analise.relatorio)
         if blocos:
             return "\n\n".join(blocos)
-    return (analise.markdown or "").strip() or "análise indisponível: resposta vazia"
+    markdown = (analise.markdown or "").strip()
+    if FALHA_DE_CONSOLIDACAO in markdown:
+        return "análise indisponível: o pipeline não consolidou o relatório"
+    return markdown or "análise indisponível: resposta vazia"
 
 
 def _secao_analises(
