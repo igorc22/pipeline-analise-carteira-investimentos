@@ -73,3 +73,13 @@ def test_nenhum_commit_anterior_ao_pai(raiz):
         pais[commit] = seus_pais
     fora_de_ordem = [c[:7] for c, ps in pais.items() for p in ps if datas[c] < datas[p]]
     assert fora_de_ordem == []
+
+
+# cobre: 2026-12-11-ajustes-da-revisao CA6
+def test_memoria_sem_o_que_a_revisao_achou(raiz):
+    assert "Conferido em 2026-12-09" not in _ler(raiz, "docs/memoria/estado.md")
+    vizinhos = _ler(raiz, "docs/memoria/vizinhos.md")
+    assert "mesmo commit" not in vizinhos
+    assert "último `8ea709c`" not in vizinhos
+    perfil = [linha for linha in _ler(raiz, "docs/memoria/glossario.md").splitlines() if linha.startswith("- Perfil:")]
+    assert perfil and "horizonte_anos" in perfil[0]
