@@ -4,6 +4,7 @@ Ambos falam com o gateway LiteLLM, e `diagnosticar` gasta chamadas de LLM.
 """
 
 import asyncio
+import os
 import sys
 import uuid
 from pathlib import Path
@@ -14,10 +15,14 @@ from langsmith import traceable
 from fluxo_carteira.a2a_b3 import ResultadoAnalise, cliente_a2a_do_ambiente
 from fluxo_carteira.grafo import analises_simultaneas_do_ambiente, diagnosticar
 from fluxo_carteira.leitor import ler_carteira
+from fluxo_carteira.llm import criar_embeddings
 from fluxo_carteira.mcp_b3 import cliente_do_ambiente
+from fluxo_carteira.memoria import abrir_store
 from fluxo_carteira.modelos import TICKER_B3
 from fluxo_carteira.rastreio import metadados_da_execucao, sessao_da_execucao
 
+VARIAVEL_MEMORIA = "CARTEIRA_MEMORIA_URL"
+AVISO_MEMORIA_DESLIGADA = "memória desligada: CARTEIRA_MEMORIA_URL não definida"
 USO = "uso: python -m fluxo_carteira [analisar TICKER | diagnosticar ARQUIVO]  (sem argumento, confere se o gateway responde)"
 
 
@@ -51,12 +56,20 @@ async def diagnosticar_carteira(caminho: str) -> int:
         print(erro, file=sys.stderr)
         return 2
     investidor = carteira.perfil.investidor_id
+    url = os.getenv(VARIAVEL_MEMORIA)
     sessao = f"carteira-{investidor}-{uuid.uuid4().hex[:8]}"
     print(f"sessão no gateway: {sessao}", file=sys.stderr)
     try:
         with sessao_da_execucao(sessao), metadados_da_execucao(investidor=investidor, origem="cli"):
             async with cliente_a2a_do_ambiente() as a2a:
-                texto = await diagnosticar(carteira, cliente_do_ambiente(), a2a, janela)
+                # Sem a URL, o relatório diz que a memória ficou de fora, em vez de parecer um diagnóstico sem histórico.
+                if url:
+                    with abrir_store(url, criar_embeddings()) as store:
+                        texto = await diagnosticar(carteira, cliente_do_ambiente(), a2a, janela, store=store)
+                else:
+                    texto = await diagnosticar(
+                        carteira, cliente_do_ambiente(), a2a, janela, avisos_iniciais=[AVISO_MEMORIA_DESLIGADA]
+                    )
     except httpx.HTTPError as erro:
         # Só o tipo: a mensagem de rede pode trazer a URL.
         print(f"o gateway não respondeu: {type(erro).__name__}", file=sys.stderr)

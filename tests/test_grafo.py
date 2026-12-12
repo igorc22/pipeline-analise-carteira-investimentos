@@ -1,10 +1,13 @@
 """Janela de análises simultâneas do grafo, o servidor A2A falso com análises em paralelo e o grafo da carteira."""
 
 import asyncio
+from datetime import date
 
 import pytest
+from langgraph.store.memory import InMemoryStore
 from servidor_a2a_falso import AGENTE, ServidorA2AFalso
 from servidor_mcp_falso import ServidorMCPFalso
+from test_memoria import EmbeddingFalso
 
 from fluxo_carteira import grafo, relatorio
 from fluxo_carteira.a2a_b3 import ClienteA2A
@@ -14,7 +17,7 @@ from fluxo_carteira.grafo import (
     diagnosticar,
 )
 from fluxo_carteira.mcp_b3 import ClienteMCP
-from fluxo_carteira.modelos import Carteira, PerfilInvestidor, Posicao
+from fluxo_carteira.modelos import Carteira, PerfilInvestidor, Posicao, Tese
 from fluxo_carteira.rastreio import sessao_da_execucao
 from fluxo_carteira.relatorio import AVISO_FIXO
 
@@ -36,10 +39,19 @@ def _carteira(*tickers, limite_ativo=None, limite_setor=None):
     return Carteira(perfil=perfil, posicoes=[Posicao(ticker=t, quantidade=100) for t in tickers])
 
 
-async def _rodar(servidor_mcp, servidor_a2a, carteira, timeout_s=20.0, janela=12):
+async def _rodar(servidor_mcp, servidor_a2a, carteira, timeout_s=20.0, janela=12, store=None):
     mcp = ClienteMCP(servidor_mcp.url, "sk-teste", "b3_finance-", 5.0)
     async with ClienteA2A(servidor_a2a.url_base, AGENTE, "sk-teste", timeout_s) as a2a:
-        return await diagnosticar(carteira, mcp, a2a, janela)
+        return await diagnosticar(carteira, mcp, a2a, janela, store=store)
+
+
+def _carteira_com(quantidades: dict[str, int], teses: list[Tese] | None = None) -> Carteira:
+    perfil = PerfilInvestidor(investidor_id="teste", teses=teses or [])
+    return Carteira(perfil=perfil, posicoes=[Posicao(ticker=t, quantidade=q) for t, q in quantidades.items()])
+
+
+def _store_de_memoria() -> InMemoryStore:
+    return InMemoryStore(index={"dims": 8, "embed": EmbeddingFalso(), "fields": ["texto"]})
 
 
 def test_janela_sem_variavel_vale_4(monkeypatch):
@@ -170,7 +182,7 @@ class _GrafoFalso:
 @pytest.mark.asyncio
 async def test_diagnosticar_da_nome_e_metadados_ao_run(monkeypatch):
     falso = _GrafoFalso()
-    monkeypatch.setattr(grafo, "construir_grafo", lambda mcp, a2a: falso)
+    monkeypatch.setattr(grafo, "construir_grafo", lambda mcp, a2a, store=None: falso)
     carteira = _carteira("VALE3")
     with sessao_da_execucao("s-9"):
         await grafo.diagnosticar(carteira, None, None, 3)
@@ -206,3 +218,45 @@ async def test_grafo_traz_a_secao_de_risco(servidor_mcp, servidor_a2a):
     assert any(linha.startswith("- SEMH3: sem histórico de preços") for linha in secao_avisos.splitlines())
     for ticker in ("VALE3", "ITUB4", "SEMH3"):
         assert f"### {ticker}" in texto
+
+
+# cobre: 2026-12-10-memoria-da-carteira CA1
+@pytest.mark.asyncio
+async def test_segundo_diagnostico_compara_com_o_primeiro(servidor_mcp, servidor_a2a):
+    store = _store_de_memoria()
+    hoje = date.today()
+    with sessao_da_execucao("s-1"):
+        primeiro = await _rodar(
+            servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}), store=store
+        )
+    with sessao_da_execucao("s-2"):
+        segundo = await _rodar(
+            servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 300, "ITUB4": 100}), store=store
+        )
+    assert "Este é o primeiro diagnóstico gravado para este investidor." in primeiro
+    assert "Comparado com o diagnóstico de" not in primeiro
+    assert f"Comparado com o diagnóstico de {hoje:%d/%m/%Y}." in segundo
+    assert "| VALE3 | 25,0% | 75,0% | +50,0 p.p. |" in segundo
+    historico = {item.key for item in store.search(("investidor", "teste", "diagnosticos"))}
+    assert historico == {"ultimo", f"{hoje.isoformat()}-s-1", f"{hoje.isoformat()}-s-2"}
+
+
+@pytest.mark.asyncio
+async def test_tese_com_indicador_mostra_o_valor_do_anterior_e_de_agora(servidor_mcp, servidor_a2a):
+    store = _store_de_memoria()
+    teses = [Tese(ticker="VALE3", texto="Minério de ferro.", indicador="dividend_yield")]
+    with sessao_da_execucao("s-1"):
+        await _rodar(servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}, teses), store=store)
+    with sessao_da_execucao("s-2"):
+        segundo = await _rodar(
+            servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}, teses), store=store
+        )
+    assert '- VALE3: "Minério de ferro." Dividend yield: 6,5% no diagnóstico anterior, 6,5% agora.' in segundo
+
+
+@pytest.mark.asyncio
+async def test_sem_store_o_relatorio_nao_tem_secao_de_memoria(servidor_mcp, servidor_a2a):
+    teses = [Tese(ticker="VALE3", texto="Minério de ferro.", indicador="dividend_yield")]
+    texto = await _rodar(servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}, teses))
+    assert "## Desde o último diagnóstico" not in texto
+    assert "## Teses declaradas" not in texto
