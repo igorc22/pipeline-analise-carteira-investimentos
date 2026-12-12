@@ -67,3 +67,8 @@ def test_sem_sessao_o_cliente_nao_acrescenta_cabecalho_de_rastreio():
     sincrono, _ = _criar_clientes_http(_transporte(vistos), _transporte(vistos))
     sincrono.get("http://gateway.teste:4000/v1/models")
     assert "x-litellm-session-id" not in vistos[0]
+
+
+def test_chamada_pede_o_juiz_do_gateway():
+    # Guardrail por chave exige LiteLLM Enterprise: a carteira pede o juiz no corpo de cada chamada.
+    assert criar_llm().extra_body == {"guardrails": ["juiz-de-recomendacao"]}
