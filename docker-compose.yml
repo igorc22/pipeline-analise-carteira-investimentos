@@ -27,13 +27,13 @@ services:
           - carteira-b3
 
   # Painel em http://localhost:8502. A 8501 é a do painel do pipeline. Sem login: só no localhost,
-  # e cada diagnóstico gasta. Sobe com: docker compose up -d --build painel (--watch recarrega ao salvar).
+  # e cada diagnóstico gasta. A telemetria do Streamlit fica desligada. Sobe com: docker compose up -d --build painel (--watch recarrega ao salvar).
   painel:
     build:
       context: .
       target: runtime
     image: carteira-b3
-    command: ["streamlit", "run", "dashboard/app.py", "--server.port", "8501", "--server.address", "0.0.0.0", "--server.headless", "true"]
+    command: ["streamlit", "run", "dashboard/app.py", "--server.port", "8501", "--server.address", "0.0.0.0", "--server.headless", "true", "--browser.gatherUsageStats", "false"]
     ports:
       - "127.0.0.1:8502:8501"
     env_file:

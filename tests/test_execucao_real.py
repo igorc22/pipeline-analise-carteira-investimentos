@@ -40,3 +40,12 @@ def test_execucao_real_da_conversa_registrada():
     assert "Um segundo processo com `--thread` retomou a mesma thread" in plano
     assert "nenhuma linha de `checkpoints`, `checkpoint_blobs`, `checkpoint_writes` e `store` tem" in plano
 
+
+# cobre: 2026-12-10-painel-da-carteira CA6
+def test_execucao_real_do_painel_registrada():
+    plano = (RAIZ / "docs" / "planos" / "2026-12-10-painel-da-carteira.md").read_text(encoding="utf-8")
+    assert "Diagnóstico `painel-exemplo-e22154da`, disparado pelo botão" in plano
+    compose = (RAIZ / "docker-compose.yml").read_text(encoding="utf-8")
+    assert '"--browser.gatherUsageStats", "false"' in compose
+    assert '"127.0.0.1:8502:8501"' in compose
+

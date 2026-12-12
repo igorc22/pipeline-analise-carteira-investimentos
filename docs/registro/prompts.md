@@ -74,3 +74,8 @@ proponha o menor conserto, sem refatorar o que não é o problema.
 1. Pedido ao `implementador` (haiku): fatia E1, padrões novos com negação e a exceção do artigo antes de "venda". Feito sem `BLOQUEADO:`, com 16 testes novos e nenhuma expectativa antiga mudada. Os textos fixos do relatório e da conversa passaram sem achado.
 2. Verificação do principal: a medição nos relatórios reais não achou nada com a primeira versão, e uma busca à mão achou duas recomendações de analista que os padrões perdiam (plural e o rating "observação"). Corrigido com teste; a segunda medição pegou as duas, sem falso positivo nas outras 45 análises.
 
+### 2026-12-10, painel da carteira
+
+1. Pedidos ao `implementador` (haiku): P2 e P4 juntas (andamento no `diagnosticar`, `perguntar` e `encerrar_conversa`, YAML sem disco) e P3 (o app). Na P2 ele achou que o nó de gravação chegava como `None` no modo `updates` e corrigiu. Na P3 escreveu o app antes dos testes, contra a regra; os 9 testes vieram depois e passaram sem mudar comportamento.
+2. Verificação do principal: as teses de conversa apareciam na tela sem o detector, e o aviso de custo dizia sempre "12 ações". O `revisor-regulatorio` pediu a tese do YAML entre aspas, como no relatório. Na execução real pelo navegador, a telemetria do Streamlit vinha ligada por padrão e o estado da análise aparecia como identificador interno; os dois foram corrigidos.
+

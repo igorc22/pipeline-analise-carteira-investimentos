@@ -1,6 +1,6 @@
 # Spec: painel da carteira em Streamlit
 
-Status: aprovada (aval do Igor em 2026-12-10)
+Status: implementada (2026-12-10)
 Data: 2026-12-10
 Plano: `docs/planos/2026-12-10-painel-da-carteira.md`
 
@@ -30,12 +30,12 @@ Uma tela simples, no molde do painel do `pipeline-inteligencia-financeira-b3` (S
 
 ## Critérios de aceite
 
-1. Pendente. Num teste com `AppTest` e um grafo falso, escolher a carteira de exemplo e rodar mostra o relatório e o botão de download, e o aviso de custo aparece antes.
-2. Pendente. Um YAML enviado com ticker fora do formato mostra o erro do leitor, e nenhum arquivo é criado em `carteiras/`.
-3. Pendente. Com um store em memória com um diagnóstico gravado, a aba de diagnóstico mostra a data e os pesos sem rodar nada.
-4. Pendente. Na aba de conversa, "e se eu tirar a VALE3?" devolve a tabela recalculada, e encerrar grava as teses.
-5. Pendente. A aba de memória mostra o perfil, as teses e o histórico.
-6. Pendente. O painel sobe no container, o `/_stcore/health` responde, e um diagnóstico e uma conversa reais rodam pela tela.
+1. Num teste com `AppTest` e um grafo falso, escolher a carteira de exemplo e rodar mostra o relatório e o botão de download, e o aviso de custo aparece antes.
+2. Um YAML enviado com ticker fora do formato mostra o erro do leitor, e nenhum arquivo é criado em `carteiras/`.
+3. Com um store em memória com um diagnóstico gravado, a aba de diagnóstico mostra a data e os pesos sem rodar nada.
+4. Na aba de conversa, "e se eu tirar a VALE3?" devolve a tabela recalculada, e encerrar grava as teses.
+5. A aba de memória mostra o perfil, as teses e o histórico.
+6. O painel sobe no container, o `/_stcore/health` responde, e um diagnóstico e uma conversa reais rodam pela tela.
 
 ## Decisões e suposições
 

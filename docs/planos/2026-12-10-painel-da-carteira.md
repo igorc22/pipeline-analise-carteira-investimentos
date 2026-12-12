@@ -1,6 +1,6 @@
 # Plano: painel da carteira em Streamlit
 
-Status: aprovada (aval do Igor em 2026-12-10)
+Status: implementada (2026-12-10)
 Data: 2026-12-10
 Spec de origem: `docs/specs/2026-12-10-painel-da-carteira.md`
 
@@ -49,6 +49,16 @@ Se a P3 precisar, `ler_carteira_de_texto(texto, nome) -> Carteira` em `leitor.py
 1. `docker compose up -d --build painel`, o healthcheck saudável e uma conferência da tela pelo navegador: um diagnóstico real e uma conversa real, com captura de tela.
 2. `revisor-regulatorio` sobre os textos novos da tela (aviso de custo, rótulos e mensagens).
 3. AGENTS (comandos, estrutura e vizinhos), README, fases (interface na fase 6) e memória.
+
+## Resultado da execução real (P5)
+
+Em 2026-12-10, com o painel no container (`docker compose up -d --build painel`, saudável, `/_stcore/health` com 200) e conferido no navegador:
+
+- A página abriu com o último diagnóstico gravado (data, pesos por ativo e por setor e as métricas).
+- Conversa `conversa-exemplo-48d11f57`: "e se eu tirar a B3SA3?" devolveu o recálculo com os limites de 15,0% e 30,0%, por US$ 0,0007.
+- Diagnóstico `painel-exemplo-e22154da`, disparado pelo botão: o aviso de custo apareceu antes ("Esta carteira tem 12 ações"), o `st.status` mostrou cada análise que terminava, e o relatório saiu completo, com as seções de memória, a comparação com o anterior, a restrição, as teses (inclusive a registrada a partir de conversa) e o download. Custou US$ 0,183 em 441 chamadas.
+- O detector ampliado omitiu duas análises, RADL3 e SUZB3. A da SUZB3 não pôde ser conferida: o texto omitido não fica guardado, e uma análise nova da mesma ação não tinha nada que o detector marque.
+- Dois defeitos achados e corrigidos na hora: a telemetria do Streamlit vinha ligada por padrão ("Collecting usage statistics" no log), e a tela mostrava o estado interno da análise ("concluida"). A telemetria foi desligada no comando do compose (`--browser.gatherUsageStats false`), e o estado passou a sair em português.
 
 ## Riscos
 

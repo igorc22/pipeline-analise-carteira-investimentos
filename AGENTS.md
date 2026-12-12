@@ -63,10 +63,11 @@ docker compose config -q                   # valida o compose
 docker compose run --rm --build carteira   # a mesma conferência, de dentro da agentes-net
 docker compose run --rm carteira python -m fluxo_carteira analisar VALE3   # análise real pelo gateway, gasta chamadas de LLM
 docker compose run --rm carteira python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml   # diagnóstico real, cerca de US$ 0,16 com o cache frio
+docker compose up -d --build painel          # painel em http://localhost:8502 (diagnóstico, conversa e memória); a 8501 é a do painel do pipeline
 docker compose run --rm -T carteira python -m fluxo_carteira conversar carteiras/exemplo.yaml < perguntas.txt   # conversa sobre o último diagnóstico, uma pergunta por linha; --thread ID retoma
 ```
 
-O compose não publica porta e não tem `restart`: o serviço roda uma tarefa e sai. Dentro do container, `LITELLM_BASE_URL` vale `http://litellm:4000`, definido no `environment` do compose para sobrescrever o `localhost` do `.env`.
+O serviço `carteira` não publica porta e não tem `restart`: roda uma tarefa e sai. O serviço `painel` usa a mesma imagem, publica só em `127.0.0.1:8502` (não tem login, e cada diagnóstico gasta) e sobe com a telemetria do Streamlit desligada. Dentro do container, `LITELLM_BASE_URL` vale `http://litellm:4000`, definido no `environment` do compose para sobrescrever o `localhost` do `.env`.
 
 O `pytest-socket` bloqueia a rede externa com `--allow-hosts=127.0.0.1,::1`, configurado no `pyproject.toml`. Não troque por `--disable-socket`: no Windows o event loop do asyncio abre um par de sockets locais ao iniciar, e a flag derruba todo teste assíncrono. Nenhum teste chama API real, agente real nem LLM real.
 
@@ -103,6 +104,7 @@ pipeline-analise-carteira-investimentos/
 │   ├── grafo.py             # grafo LangGraph: coleta, análises em paralelo, pesos e relatório
 │   ├── relatorio.py         # relatório em função pura, com o detector nos textos de fora
 │   └── linguagem.py         # detector de linguagem de recomendação
+├── dashboard/app.py         # painel em Streamlit: diagnóstico com andamento, conversa e memória
 ├── carteiras/               # exemplo.yaml (fictícia); as carteiras reais ficam fora do git
 ├── estudos/memoria/         # notebooks do estudo de memória, rodados à mão (o Mem0 num ambiente à parte)
 ├── tests/                   # espelha as pastas de src/fluxo_carteira

@@ -53,6 +53,15 @@ def aviso_de_custo(acoes: int) -> str:
     return f"{AVISO_CUSTO} Esta carteira tem {acoes} ações."
 SEM_MEMORIA = "Esta aba precisa da memória: defina CARTEIRA_MEMORIA_URL."
 LIMITE_DO_HISTORICO = 1000
+# O estado da análise vem como identificador do código; na tela, em português.
+ESTADOS = {
+    "concluida": "concluída",
+    "recusada": "recusada pelo pipeline",
+    "falhou": "falhou",
+    "tempo_esgotado": "tempo esgotado",
+    "erro_de_comunicacao": "erro de comunicação",
+    "resposta_invalida": "resposta inválida",
+}
 # Nome do nó no grafo, traduzido para o investidor. `analisar_ativo` não entra: cada ativo vira uma linha com o estado.
 ETAPAS = {
     "coletar_mercado": "coletando cotações, setores e histórico",
@@ -107,7 +116,7 @@ def descrever_andamento(no: str, atualizacao: dict) -> list[str]:
     """Linhas de andamento de um nó que terminou: cada análise com o ticker e o estado, ou a etapa traduzida."""
     if no == "analisar_ativo":
         analises: dict[str, ResultadoAnalise] = atualizacao.get("analises", {})
-        return [f"{ticker}: {resultado.estado}" for ticker, resultado in analises.items()]
+        return [f"{ticker}: {ESTADOS.get(resultado.estado, resultado.estado)}" for ticker, resultado in analises.items()]
     return [ETAPAS.get(no, no)]
 
 

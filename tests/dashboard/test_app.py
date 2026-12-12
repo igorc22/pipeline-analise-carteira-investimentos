@@ -153,7 +153,7 @@ def test_andamento_mostra_etapas_e_cada_analise(ambiente):
 
     texto = _textos(at)
     assert "coletando cotações, setores e histórico" in texto
-    assert "VALE3: concluida" in texto
+    assert "VALE3: concluída" in texto
     assert "calculando pesos e risco" in texto
     assert "montando o relatório" in texto
 
