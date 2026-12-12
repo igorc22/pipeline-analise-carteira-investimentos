@@ -150,7 +150,7 @@ O histórico de preços para correlação e VaR vem de `get_historical_prices` d
 
 Feito em 2026-12-10 (`docs/specs/2026-12-09-metricas-da-carteira.md` e `docs/planos/2026-12-09-fase-4-metricas.md`), com os cinco primeiros itens do roteiro; a alocação-alvo ficou de fora. O MCP B3 ganhou o IBOV no `get_historical_prices` e a tool `get_cdi_history` (merge `643cbc1` daquele repositório), e o gateway passou a liberar a tool nova em dois lugares: na chave `carteira_b3` e na lista de tools do cadastro do servidor `b3_finance`. A execução real dentro do container (sessão `carteira-exemplo-cf7a14a3`) trouxe a seção com os 12 ativos, o IBOV e o CDI, em 246 pregões de 09/12/2025 a 08/12/2026, e nenhum aviso. Ela levou 3 minutos e 46 segundos e custou US$ 0,177 em 450 chamadas, todas com sucesso e nenhuma do cache. 51 dessas chamadas saíram da chave da carteira, e o resto caiu na chave do pipeline. O número saiu do `/spend/logs/v2` filtrado pela sessão. O `/spend/logs` com `start_date` devolve só um resumo por dia nesse LiteLLM. O `revisor-regulatorio` leu o texto duas vezes, no teste e no relatório real, e as oito sugestões de clareza dele entraram no código.
 
-### Fase 5: memória (depende do estudo)
+### Fase 5: memória
 
 O Igor vai levantar frameworks antes de qualquer decisão, então esta fase não tem desenho técnico ainda. Fica o que já está assumido e um roteiro para o estudo.
 
@@ -175,7 +175,7 @@ Restrições que valem seja qual for a escolha:
 - Embeddings saem pelo alias `embedding`. Se o armazenamento for pgvector, há uma conta a fazer: o `gemini-embedding-001` devolve 3072 dimensões por padrão, e o índice HNSW do pgvector aceita até 2000 no tipo `vector`. Confiro os dois números na documentação antes de criar a tabela.
 - Se a escolha pedir banco, as mudanças no repositório do gateway (serviço na `agentes-net`, usuário só do banco `agentes`, schema) são do Igor.
 
-O estudo tem spec e plano (`docs/specs/2026-12-08-estudo-de-memoria.md`). O alvo de aceite desta fase vai para uma spec da memória do produto, quando o estudo terminar.
+O estudo terminou em 2026-12-10 (`docs/specs/2026-12-08-estudo-de-memoria.md` e `estudos/memoria/resultados.md`), com US$ 0,0123 de gasto. A decisão (`docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`) é o checkpointer do LangGraph na camada curta, o store do LangGraph na factual, gravado só pelo código, e o mesmo store com índice de embedding e o LangMem na longa. Mem0 e Letta ficaram de fora. O alvo de aceite desta fase vai para uma spec da memória do produto, que é o próximo passo, junto do segundo ciclo com o pgvector e o teste de isolamento.
 
 ### Fase 6: evals e outras entradas
 

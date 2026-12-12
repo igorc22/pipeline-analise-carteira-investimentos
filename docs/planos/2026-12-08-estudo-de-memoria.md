@@ -1,6 +1,6 @@
 # Plano: estudo de memória com notebooks
 
-Status: aprovada (aval do Igor em 2026-12-10)
+Status: implementada (2026-12-10)
 Data: 2026-12-08
 Spec de origem: `docs/specs/2026-12-08-estudo-de-memoria.md`
 
@@ -152,11 +152,14 @@ Testes (sem rede, na suíte principal, sem importar `mem0`): `configuracao` mont
 
 Execução, pelo principal: `cd estudos/memoria/mem0`, `uv sync` uma vez e `PYTHONUTF8=1 uv run jupyter execute --inplace ../04_mem0.ipynb`.
 
-## Fatia 6: Letta (roteiro)
+## Fatia 6: Letta (leitura guiada)
 
 Primeiro vê se subir o servidor é viável sem mexer no gateway nem na `agentes-net`. Se for desproporcional, o notebook vira leitura guiada da documentação, sem execução, e diz isso na primeira célula.
 
 ## Fatia 7: fechamento (principal)
+
+Feito em 2026-12-10: `estudos/memoria/resultados.md` (tabelas, envenenamento, isolamento não verificado, conta do pgvector e gasto de US$ 0,0123), `tests/estudos/test_resultados.py` e a decisão `docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`. O Letta virou leitura guiada (`estudos/memoria/05_letta.ipynb`): o servidor Docker está descontinuado na documentação, o modo local depende do Letta Code por npm e o embedding por endpoint próprio não está documentado.
+
 
 - Tabela comparativa, candidato por pergunta, com evidência ao lado e "não verificado" onde não houver.
 - Resultado de cada uso (A a E) por candidato, a contagem do medidor nos usos D e E, o envenenamento, o isolamento (provavelmente "não se aplica") e o gasto somado, lido no `/spend/logs/v2` por sessão.
