@@ -1,6 +1,6 @@
 # Plano: guardrail de recomendação no gateway
 
-Status: rascunho
+Status: aprovada (aval do Igor em 2026-12-10)
 Data: 2026-12-10
 Spec de origem: `docs/specs/2026-12-10-guardrail-no-gateway.md`
 
