@@ -6,6 +6,7 @@ depois do relatório. Sem store, o grafo é o de antes da memória.
 
 import operator
 import os
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import date
 from typing import Annotated, Any, TypedDict
@@ -248,10 +249,12 @@ async def diagnosticar(
     analises_simultaneas: int = JANELA_PADRAO,
     store: BaseStore | None = None,
     avisos_iniciais: list[str] | None = None,
+    ao_avancar: Callable[[str, dict], None] | None = None,
 ) -> str:
     """Roda o grafo. O `a2a` chega aberto (async with do chamador); a sessão MCP abre no nó.
 
     `avisos_iniciais` entra na lista de avisos do relatório, para quem chama dizer o que ficou de fora (a memória desligada).
+    `ao_avancar(nome_do_no, atualizacao)` é chamado a cada nó que termina, para a tela acompanhar o andamento.
     """
     metadados = {"investidor": carteira.perfil.investidor_id}
     # A sessão do gateway vai junto para o trace do LangSmith apontar para o gasto da mesma carteira.
@@ -259,8 +262,18 @@ async def diagnosticar(
     if sessao:
         metadados["sessao_gateway"] = sessao
     entrada = {"carteira": carteira, "avisos": list(avisos_iniciais or [])}
-    final = await construir_grafo(mcp, a2a, store).ainvoke(
-        entrada,
-        config={"max_concurrency": analises_simultaneas, "run_name": NOME_DO_RUN, "metadata": metadados},
-    )
-    return final["relatorio"]
+    config = {"max_concurrency": analises_simultaneas, "run_name": NOME_DO_RUN, "metadata": metadados}
+    compilado = construir_grafo(mcp, a2a, store)
+    if ao_avancar is None:
+        final = await compilado.ainvoke(entrada, config=config)
+        return final["relatorio"]
+    relatorio_final = None
+    async for evento in compilado.astream(entrada, config=config, stream_mode="updates"):
+        for no, atualizacao in evento.items():
+            # Nó que devolve {} (a gravação da memória) chega como None no modo updates.
+            ao_avancar(no, atualizacao or {})
+            if no == "montar_relatorio":
+                relatorio_final = atualizacao["relatorio"]
+    if relatorio_final is None:
+        raise RuntimeError("o grafo terminou sem montar o relatório")
+    return relatorio_final

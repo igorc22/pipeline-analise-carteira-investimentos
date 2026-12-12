@@ -20,7 +20,12 @@ from langmem import create_memory_manager
 from pydantic import BaseModel
 
 from fluxo_carteira.linguagem import achar_recomendacao
-from fluxo_carteira.memoria import MARCADOR_EXTERNO, ler_ultimo_diagnostico, namespace
+from fluxo_carteira.memoria import (
+    MARCADOR_EXTERNO,
+    gravar_teses_da_conversa,
+    ler_ultimo_diagnostico,
+    namespace,
+)
 from fluxo_carteira.modelos import TICKER_B3, PerfilInvestidor
 from fluxo_carteira.relatorio import _numero, _peso, _tabela
 from fluxo_carteira.simulacao import Simulacao, simular_sem
@@ -208,3 +213,19 @@ def extrair_teses(llm: BaseChatModel, mensagens: list[BaseMessage]) -> list[str]
     gerente = create_memory_manager(llm, instructions=INSTRUCOES_DE_TESE, enable_inserts=True)
     memorias = gerente.invoke({"messages": do_investidor})
     return [_texto_da_memoria(memoria.content) for memoria in memorias]
+
+
+def perguntar(grafo, thread: str, investidor_id: str, texto: str) -> str:
+    """Manda uma pergunta na thread e devolve o texto da resposta. O texto de fora sai antes de entrar no estado."""
+    entrada = {"investidor_id": investidor_id, "mensagens": [mensagem_do_investidor(texto)]}
+    estado = grafo.invoke(entrada, config={"configurable": {"thread_id": thread}})
+    return str(estado["mensagens"][-1].content)
+
+
+def encerrar_conversa(grafo, thread: str, llm: BaseChatModel, store: BaseStore, investidor_id: str, data: str) -> int:
+    """Extrai e grava as teses ditas na thread e devolve quantas foram gravadas. Sem fala do investidor, não chama o LLM."""
+    mensagens = grafo.get_state({"configurable": {"thread_id": thread}}).values.get("mensagens", [])
+    if not any(isinstance(mensagem, HumanMessage) for mensagem in mensagens):
+        return 0
+    textos = extrair_teses(llm, mensagens)
+    return gravar_teses_da_conversa(store, investidor_id, textos, data, thread)

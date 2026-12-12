@@ -187,6 +187,8 @@ Fixtures de carteiras gravadas e métricas com LLM-juiz, como no pipeline: fidel
 
 A interface além da CLI (dashboard, servidor A2A da própria carteira) fica para decidir aqui.
 
+Painel feito em 2026-12-10 (`docs/planos/2026-12-10-painel-da-carteira.md`): Streamlit no molde do painel do pipeline, com diagnóstico, conversa e memória, lendo a carteira do YAML. A entrada da carteira pela tela fica para depois e vai montar o mesmo objeto `Carteira` que o leitor monta hoje.
+
 ## Tools da carteira no MCP B3
 
 As fases 1 a 4 não precisam de tool própria. Peso, concentração e o resto da análise são cálculo determinístico no grafo, e uma tool só se justifica quando o modelo decide chamá-la. Nessas fases a carteira só lê o MCP B3 pelo gateway: `get_stock_quote`, `get_historical_prices`, `get_company_profile` e, desde a fase 4, `get_cdi_history`.

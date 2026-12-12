@@ -26,6 +26,47 @@ services:
         aliases:
           - carteira-b3
 
+  # Painel em http://localhost:8502. A 8501 é a do painel do pipeline. Sem login: só no localhost,
+  # e cada diagnóstico gasta. A telemetria do Streamlit fica desligada. Sobe com: docker compose up -d --build painel (--watch recarrega ao salvar).
+  painel:
+    build:
+      context: .
+      target: runtime
+    image: carteira-b3
+    command: ["streamlit", "run", "dashboard/app.py", "--server.port", "8501", "--server.address", "0.0.0.0", "--server.headless", "true", "--browser.gatherUsageStats", "false"]
+    ports:
+      - "127.0.0.1:8502:8501"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LITELLM_BASE_URL: http://litellm:4000
+    volumes:
+      - ./carteiras:/app/carteiras:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+          ignore:
+            - "**/__pycache__/"
+        - action: sync
+          path: ./dashboard
+          target: /app/dashboard
+          ignore:
+            - "**/__pycache__/"
+        - action: rebuild
+          path: uv.lock
+    networks:
+      - agentes-net
+
 # Criada uma vez, fora dos composes, porque vários projetos entram nela: docker network create agentes-net
 networks:
   agentes-net:

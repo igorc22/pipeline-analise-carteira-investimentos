@@ -4,6 +4,7 @@
 !pyproject.toml
 !uv.lock
 !src/
+!dashboard/
 
 # Mesmo dentro das pastas liberadas
 **/__pycache__

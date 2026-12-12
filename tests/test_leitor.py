@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from fluxo_carteira.leitor import CarteiraInvalida, ler_carteira
+from fluxo_carteira.leitor import CarteiraInvalida, ler_carteira, ler_carteira_de_texto
 
 EXEMPLO = Path(__file__).resolve().parent.parent / "carteiras" / "exemplo.yaml"
 
@@ -148,3 +148,11 @@ def test_indicador_desconhecido_na_tese_e_recusado_com_o_ticker(tmp_path):
 def test_indicador_conhecido_na_tese_e_aceito(tmp_path, indicador):
     perfil = f'  teses:\n    - {{ticker: VALE3, texto: "Minério.", indicador: {indicador}}}\n'
     assert ler_carteira(_com_perfil(tmp_path, perfil)).perfil.teses[0].indicador == indicador
+
+
+def test_texto_com_ticker_fora_do_formato_e_recusado_com_o_nome_e_sem_disco(tmp_path, monkeypatch):
+    # O painel lê o YAML do upload sem gravá-lo: a mensagem cita o nome dado, e nada aparece no disco.
+    texto = CABECALHO + "  - {ticker: VALE, quantidade: 10}\n"
+    with pytest.raises(CarteiraInvalida, match=re.escape("upload.yaml: ticker fora do formato da B3: 'VALE'")):
+        ler_carteira_de_texto(texto, "upload.yaml")
+    assert list(tmp_path.iterdir()) == []
