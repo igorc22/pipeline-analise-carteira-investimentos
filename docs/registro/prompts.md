@@ -63,3 +63,9 @@ proponha o menor conserto, sem refatorar o que não é o problema.
 2. Verificação: o principal leu cada diff e rodou o portão a cada fatia, até 304 testes. Num commit (o da C5) o principal usou `--no-verify` para não esperar o hook enquanto a C6 rodava; rodou depois à mão o `commit-msg` e o `pre-commit` sobre o mesmo estado, e os dois passaram. Não se repete.
 3. Pedido ao `revisor-regulatorio`: as seções de diferença, restrições e teses. Sem achado. O texto da tese passou a ser citado entre aspas, sem passar pelo detector, porque é do investidor.
 
+### 2026-12-10, conversa da carteira com o implementador em haiku
+
+1. Pedidos ao `implementador` (haiku): fatias D1 a D4 do plano da conversa, com D3 e D4 num pedido só. Feito: `simulacao.py`, `conversa.py`, a extração de teses e o comando `conversar`, sem `BLOQUEADO:`. O executor apontou um defeito do plano: a chave das teses de conversa (`data-indice`) fazia duas conversas no mesmo dia sobrescreverem uma à outra. O principal pôs a thread na chave.
+2. Pedido ao `revisor-regulatorio`: a instrução de extração, o pedido de parágrafo, o texto de guarda e as linhas novas. Seis achados, todos aplicados: a extração copiava e reescrevia a fala e tratava pergunta hipotética como decisão; o texto de guarda deixava passar juízo comparativo; "ainda na carteira" sugeria ação; e a tese de conversa, paráfrase de modelo, saía entre aspas sem detector.
+3. Verificação na execução real: dois defeitos que a suíte não pegava (registro antigo sem setor virando "Sem setor" acima do limite, e o parágrafo do modelo dizendo "limite: nenhum" e depois calculando a distância até o limite). Os dois foram corrigidos com teste, e a última conversa real só repetiu os números.
+

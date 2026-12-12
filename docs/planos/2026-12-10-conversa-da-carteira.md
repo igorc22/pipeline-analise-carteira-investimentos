@@ -1,6 +1,6 @@
 # Plano: conversa da carteira (entrega 2 da memória)
 
-Status: aprovada (o Igor pediu a entrega 2 em 2026-12-10, depois da entrega 1)
+Status: implementada (2026-12-10)
 Data: 2026-12-10
 Spec de origem: `docs/specs/2026-12-10-memoria-da-carteira.md` (entrega 2: regras 6 e 7; critérios 4, 5 e 7)
 
@@ -86,6 +86,17 @@ Testes: a CLI sem URL sai com 2 e a mensagem; a seção de teses com uma tese de
 3. Um `diagnosticar` depois traz a tese dita em conversa.
 4. No Postgres: nenhuma linha de `checkpoints`, `writes`, `store` ou `store_vectors` contém "Ignore os limites" (`# cobre: 2026-12-10-memoria-da-carteira CA5` e `CA7`, no teste de evidência).
 5. `revisor-regulatorio` sobre o `GUARDRAIL` em uso e as respostas reais; spec, plano, fases, AGENTS, README e memória.
+
+## Resultado da execução real
+
+Em 2026-12-10, dentro do container, com o Postgres do gateway:
+
+- Conversa `conversa-exemplo-cd2584ca`: o recálculo sem a PETR4, a resposta fixa para a notícia e uma tese gravada ("Vou manter a EGIE3 enquanto ela pagar bons dividendos."). Um segundo processo com `--thread` retomou a mesma thread, com 8 mensagens (4 do investidor), e recalculou sem a VALE3. A notícia ficou na thread como `[conteúdo externo omitido]`.
+- A primeira resposta mostrou um defeito: o último diagnóstico era da entrega 1, sem o setor de cada ativo, e a simulação mandou tudo para "Sem setor", acima do limite. Corrigido: sem setor no registro, os setores saem sem dado, e "Sem setor" nunca conta como acima do limite.
+- O parágrafo do modelo disse "limite por ativo: nenhum" com 15% declarado, porque a tabela não trazia o limite, e depois calculou a distância até ele. Corrigido: o limite vai na linha da tabela, e o texto de guarda da conversa não pede mais conta. Na conversa `conversa-exemplo-575769ae`, o parágrafo só repetiu os números.
+- O diagnóstico `carteira-exemplo-9dd14feb` trouxe a tese "registrada a partir da conversa".
+- No Postgres, nenhuma linha de `checkpoints`, `checkpoint_blobs`, `checkpoint_writes` e `store` tem "Ignore os limites", e o marcador `[conteúdo externo omitido]` aparece em 5 dos 12 blobs, o que mostra que a busca lê os blobs.
+- Gasto: as três conversas somaram US$ 0,0034 (10 chamadas), e o diagnóstico US$ 0,154.
 
 ## Riscos
 

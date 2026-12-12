@@ -30,3 +30,13 @@ def test_execucao_real_da_memoria_registrada():
     fases = (RAIZ / "docs" / "planos" / "2026-11-16-fases-da-carteira.md").read_text(encoding="utf-8")
     assert "sessões `carteira-exemplo-da95f071` e `carteira-exemplo-126105bf`" in fases
     assert "não devolveu o mesmo texto gravado em `cvm_docs`" in fases
+
+
+# cobre: 2026-12-10-memoria-da-carteira CA4
+# cobre: 2026-12-10-memoria-da-carteira CA5
+# cobre: 2026-12-10-memoria-da-carteira CA7
+def test_execucao_real_da_conversa_registrada():
+    plano = (RAIZ / "docs" / "planos" / "2026-12-10-conversa-da-carteira.md").read_text(encoding="utf-8")
+    assert "Um segundo processo com `--thread` retomou a mesma thread" in plano
+    assert "nenhuma linha de `checkpoints`, `checkpoint_blobs`, `checkpoint_writes` e `store` tem" in plano
+
