@@ -13,6 +13,9 @@ from fluxo_carteira.rastreio import cabecalhos_de_rastreio
 
 URL_PADRAO = "http://localhost:4000"
 ALIAS_PADRAO = "gemini-flash"
+# O juiz do gateway (guardrails.yaml do litellm) só roda quando a chamada o pede: ligar guardrail a uma
+# chave exige LiteLLM Enterprise. Por ora ele só registra o veredito, sem bloquear.
+GUARDRAILS_DO_GATEWAY = ["juiz-de-recomendacao"]
 
 # Sem a chave o ChatOpenAI nem nasce. Com o placeholder, o erro aparece só na primeira chamada ao gateway.
 CHAVE_AUSENTE = "LITELLM_API_KEY-nao-configurada"
@@ -66,6 +69,7 @@ def criar_llm(alias: str | None = None) -> ChatOpenAI:
         temperature=None,
         http_client=sincrono,
         http_async_client=assincrono,
+        extra_body={"guardrails": GUARDRAILS_DO_GATEWAY},
     )
 
 

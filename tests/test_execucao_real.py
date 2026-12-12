@@ -60,3 +60,15 @@ def test_bootstrap_do_gateway_registrado():
     assert "a segunda execução não mudou nada" in plano
     exemplo = (RAIZ / ".env.example").read_text(encoding="utf-8")
     assert "CARTEIRA_MEMORIA_URL" in exemplo
+
+
+# cobre: 2026-12-10-guardrail-no-gateway CA1
+# cobre: 2026-12-10-guardrail-no-gateway CA2
+# cobre: 2026-12-10-guardrail-no-gateway CA3
+def test_juiz_de_recomendacao_registrado():
+    from fluxo_carteira.llm import criar_llm
+
+    assert criar_llm().extra_body == {"guardrails": ["juiz-de-recomendacao"]}
+    plano = (RAIZ / "docs" / "planos" / "2026-12-10-guardrail-no-gateway.md").read_text(encoding="utf-8")
+    assert "Segunda medição, com o critério novo: o juiz marcou as 5 explícitas e os 5 implícitos" in plano
+
