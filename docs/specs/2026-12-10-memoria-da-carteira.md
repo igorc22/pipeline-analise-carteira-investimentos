@@ -67,3 +67,5 @@ Decidido pelo Igor em 2026-12-10: a memória persiste no Postgres do gateway (im
 Decidido pelo Igor em 2026-12-10: o perfil, as restrições e as teses declaradas entram pelo YAML da carteira por ora, porque a interface do investidor vem depois; e a entrega sai em duas partes, primeiro a memória do diagnóstico e depois a conversa com o LangMem.
 
 Propostas pelo agente e aprovadas no mesmo aval: restrição como lista de tickers declarada pelo investidor, `dimensions=1536` no embedding e um namespace por `investidor_id`.
+
+Limite registrado no plano da entrega 2 (`docs/planos/2026-12-10-conversa-da-carteira.md`): na conversa, só o texto marcado com `<conteudo_externo>` é reconhecido como de fora e omitido antes de chegar à memória. Texto colado sem a marcação é tratado como do investidor, e a barreira para ele é a instrução da extração e o filtro de "ignore os limites" na gravação.
