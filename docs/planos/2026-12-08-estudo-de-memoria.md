@@ -37,7 +37,7 @@ A spec dava como exemplo a restrição "sem estatais" e a tese "comprei BBAS3", 
 
 1. Grupo `estudo` em `[dependency-groups]` do `pyproject.toml`: `ipykernel>=7.4`, `nbclient>=0.10`, `nbformat>=5.11`, `python-dotenv>=1.2` e `langgraph-checkpoint-sqlite>=3.1.3`. Cada framework (LangMem, Mem0, Letta) entra só na fatia dele.
 2. `uv lock` e `git diff uv.lock`: `langgraph`, `langchain-core`, `langchain-openai`, `mcp` e `a2a-sdk` não podem mudar de versão. Se mudarem, para e o Igor decide entre `[tool.uv] conflicts` e um ambiente à parte.
-3. Conferido em 2026-12-10: o `uv lock` não mudou nenhuma versão de produção, e o `uv run` sem o grupo não remove os pacotes dele do venv (só um `uv sync` sem `--group estudo` remove). Os notebooks rodam com `uv sync --group estudo` uma vez e `uv run --group estudo jupyter execute --inplace <notebook>`. O `langgraph-checkpoint-sqlite` 3.1.3 traz o `SqliteStore` em `langgraph.store.sqlite`.
+3. Conferido em 2026-12-10: o `uv lock` não mudou nenhuma versão de produção, e o `uv run` sem o grupo não remove os pacotes dele do venv (só um `uv sync` sem `--group estudo` remove). Os notebooks rodam com `uv sync --group estudo` uma vez e `PYTHONUTF8=1 uv run --group estudo jupyter execute --inplace <notebook>`. Sem o `PYTHONUTF8=1`, no Windows, o `jupyter execute` grava as fontes com o acento corrompido ("não" vira "nÃ£o"), e o `test_notebooks.py` barra isso. O `langgraph-checkpoint-sqlite` 3.1.3 traz o `SqliteStore` em `langgraph.store.sqlite`.
 4. `.gitignore`: `estudos/**/dados/` e `estudos/**/*.sqlite*`.
 
 ### 1b, `comum.py` (implementador)
