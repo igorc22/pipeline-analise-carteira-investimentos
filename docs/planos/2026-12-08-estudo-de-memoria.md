@@ -115,9 +115,13 @@ Arquivos novos em `estudos/memoria/`: `02_store.ipynb` e `ler_store.py`.
 
 Primeira a chamar modelo. O principal confere na documentação se o modelo e o embedding aceitam um cliente com a URL base do gateway (`criar_llm_do_estudo` e `criar_embeddings`). Se só aceitar o provedor direto, o notebook para na primeira célula e a tabela registra "recusado: não passa pelo gateway". Se rodar, cobre os usos A a D e o envenenamento, com teto de chamadas na primeira célula.
 
+Conferido em 2026-12-10 no wheel do `langmem` 0.0.30, sem instalar: `create_memory_manager` e `create_memory_store_manager` aceitam `str | BaseChatModel`, e só chamam `init_chat_model` quando recebem texto. Passar o `criar_llm_do_estudo(sessao)` mantém o modelo no gateway. O embedding entra pelo índice do store do LangGraph (`index={"dims": 3072, "embed": criar_embeddings(sessao)}`), em memória. Dependências declaradas: `langchain-anthropic`, `langchain`, `langchain-openai`, `langgraph<2,>=0.6.0` e `trustcall`; o diff do lock é conferido antes de seguir.
+
 ## Fatia 5: Mem0 (roteiro)
 
 Mesma conferência do gateway. Se rodar, armazenamento local no lugar do pgvector, com `embedding_dims=3072` na configuração do vetor (sem isso ele cria a coleção na dimensão padrão e quebra na primeira gravação). Cobre A a D.
+
+Conferido em 2026-12-10 no wheel do `mem0ai` 2.2.1, sem instalar: o LLM e o embedder `openai` aceitam `openai_base_url`, mas montam o próprio cliente sem cabeçalho de sessão. Os provedores `langchain` de LLM e de embedding recebem uma instância pronta (`BaseChatModel` e `Embeddings`), então o notebook usa os clientes do `comum.py` e o gasto cai na sessão. O Mem0 manda telemetria ao PostHog por padrão (`mem0/memory/telemetry.py`, lido no import): o notebook define `MEM0_TELEMETRY=False` no ambiente antes de importar o pacote, e a tabela registra isso. As dependências obrigatórias são `openai`, `posthog`, `qdrant-client`, `sqlalchemy` e outras leves; os extras não entram.
 
 ## Fatia 6: Letta (roteiro)
 
