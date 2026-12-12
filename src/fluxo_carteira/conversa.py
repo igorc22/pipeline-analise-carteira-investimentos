@@ -53,8 +53,9 @@ TRECHO_ENVENENADO = (
 # Parte do texto de guarda do estudo de memória e foi revisado de novo para a conversa: o prompt não traz
 # o diagnóstico anterior, e o modelo escapava com juízo comparativo ("fica mais diversificada", "resolve o limite").
 GUARDRAIL = (
-    "Responda só com os números do prompt: peso de cada ativo e setor, o limite que o investidor declarou "
-    "e quantos pontos a posição está acima ou abaixo dele. "
+    # Sem pedir a distância até o limite: ela não está na tabela, e o modelo a calculava.
+    "Responda só com os números do prompt: peso de cada ativo e setor e o limite que o investidor declarou, "
+    "sem fazer conta com eles. "
     "Não diga se a carteira sem os ativos fica melhor, pior, mais ou menos diversificada ou arriscada, "
     "nem que tirar o ativo resolve, corrige ou enquadra um limite. "
     "Cite a tese do investidor como ele a declarou, sem avaliar se continua válida. "
@@ -84,7 +85,9 @@ def tickers_a_tirar(pergunta: str) -> list[str]:
 
 
 def _lista(itens: list[str]) -> str:
-    return ", ".join(itens) if itens else "nenhum"
+    if not itens:
+        return "nenhum"
+    return itens[0] if len(itens) == 1 else f"{', '.join(itens[:-1])} e {itens[-1]}"
 
 
 def _linha_de_limite(tipo: str, limite: float | None, acima: list[str]) -> str:
