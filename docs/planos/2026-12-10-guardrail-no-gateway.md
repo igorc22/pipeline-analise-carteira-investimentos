@@ -4,7 +4,7 @@ Status: rascunho
 Data: 2026-12-10
 Spec de origem: `docs/specs/2026-12-10-guardrail-no-gateway.md`
 
-A G1 é do Igor, pela interface. A G2 e a G3 são do principal, e a G3 mexe no repositório `litellm`.
+A G1 é do Igor, pela interface. As outras são do principal. A G3, a G5 e a G6 mexem no repositório `litellm`, e a G6 também nos READMEs dos vizinhos, com autorização do Igor pedida para cada um antes.
 
 ## Ponto de partida
 
@@ -39,6 +39,28 @@ Conferido em 2026-12-10, no container `litellm-litellm-1` (LiteLLM 1.109.1):
 4. Entrada no diário de decisões do `litellm`, no estilo dele, com o porquê do juiz só registrar e só nessa chave.
 5. Remover o cadastro da interface só depois de o arquivo valer, com o aval do Igor.
 
+## Fatia G4: inventário do que foi feito pela interface (principal)
+
+1. Ler pelo gateway, com a master key, tudo o que mora no banco: servidores MCP (`/v1/mcp/server`, com `allowed_tools`), agentes A2A (a rota de listagem de agentes da versão), chaves virtuais (`/key/list` e `/key/info` de cada uma: alias, modelos, `object_permission` com servidores, tools e agentes, `max_budget`), guardrails e o que mais a interface tiver gravado. Nenhuma chave é impressa: o inventário guarda o alias e o final da chave, não o valor.
+2. Ler os projetos vizinhos atrás do que eles supõem do gateway: o `.env.example` e o README de `pipeline-inteligencia-financeira-b3`, `pipeline-inteligencia-financeira-b3-mcp`, `mcp-server-b3-finance` e desta carteira (nomes de chave, alias de modelo, nome do servidor MCP e do agente, `x-litellm-session-id`), e os decisões e diários que contam o que foi feito pela interface.
+3. Juntar os dois num inventário, uma linha por item, com: o que é, quem usa, de onde veio (interface, API ou arquivo) e para onde vai (G5). Fica no repositório `litellm`, junto do script, porque é dele.
+
+## Fatia G5: onde cada item mora (principal)
+
+1. Conferir no código da versão instalada o que o `config.yaml` aceita: servidores MCP (com a lista de tools), agentes A2A e guardrails (com a ligação a uma chave ou a um grupo). O que o arquivo aceita vai para o arquivo.
+2. O que só a API cria (chaves virtuais e as permissões dentro delas) vai para um script de bootstrap no `litellm`, que lê uma descrição em YAML (chaves, aliases, tools, agentes, orçamento) e chama a API de administração.
+3. O script é idempotente: procura cada chave pelo alias e, se ela existe, só atualiza o que difere; se não existe, cria com o valor lido do `.env` do projeto dono (a variável e o caminho vêm do YAML), para nenhum `.env` mudar depois. Ele não imprime chave, e diz por item se criou, atualizou ou deixou como estava.
+4. A migração do Postgres (`postgres/migracoes/`) entra na mesma sequência, antes do bootstrap.
+
+## Fatia G6: bootstrap testado num gateway limpo (principal)
+
+1. Subir um segundo gateway à parte, com outro nome de projeto do compose, volume próprio e portas livres, a partir do `config.yaml` novo. O gateway em uso não é tocado.
+2. Rodar a migração e o bootstrap contra ele e comparar com o inventário da G4 (servidores, tools, agentes, chaves e permissões).
+3. Rodar o bootstrap de novo e conferir que nada mudou.
+4. Derrubar o gateway de teste com o volume dele.
+5. README do `litellm` com a sequência para quem clona (`.env` a partir do `.env.example`, `docker network create`, `up`, migração e bootstrap) e uma tabela do que cada projeto vizinho precisa no próprio `.env`. Os READMEs dos vizinhos ganham uma linha apontando para essa sequência, cada um no fluxo do seu repositório.
+6. Só depois de a G6 passar e com o aval do Igor, o gateway em uso passa a ser recriado a partir do arquivo e do script.
+
 ## Depois da medição
 
 Com os números da G2, o Igor decide se o juiz passa a bloquear, e em qual momento: só sobre a resposta da conversa, ou também sobre a extração de teses. Isso vira uma decisão em `docs/decisoes/`.
@@ -48,3 +70,5 @@ Com os números da G2, o Igor decide se o juiz passa a bloquear, e em qual momen
 - O juiz é um modelo: custa uma chamada a mais por resposta e pode marcar errado. Por isso começa só registrando.
 - A configuração pela interface mora no banco do gateway; um `down -v` a apaga antes da G3.
 - O modo que só registra pode não deixar o veredito num lugar fácil de ler. A G2 descobre onde fica antes de medir.
+- Criar chave com valor escolhido depende de a API aceitar o valor na criação; se não aceitar, o script grava a chave nova no `.env` do projeto dono, sem imprimir, e isso fica escrito no README.
+- O bootstrap usa a master key; ela continua só no `.env` do `litellm` e nunca entra em outro repositório.

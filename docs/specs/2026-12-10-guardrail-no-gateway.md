@@ -1,4 +1,4 @@
-# Spec: guardrail de recomendação no gateway
+# Spec: guardrail de recomendação no gateway e configuração reproduzível
 
 Status: rascunho
 Data: 2026-12-10
@@ -12,6 +12,8 @@ O detector em código pega construções de recomendação por padrão, mas não
 
 Uma segunda camada, não determinística, no gateway: um modelo juiz que avalia as respostas dos modelos chamados pela chave da carteira e registra o que leria como recomendação. Primeiro só registrando, para medir antes de deixar bloquear.
 
+Junto com isso, tirar do banco do gateway tudo o que foi configurado pela interface ao longo dos projetos (servidor MCP, agentes A2A, chaves virtuais e o guardrail) e deixar a criação em arquivo e script, para quem clonar o ecossistema subir o gateway igual sem refazer cadastro à mão.
+
 ## Fora do escopo
 
 - Trocar o detector em código. Ele continua sendo a barreira obrigatória, porque só ele vê o relatório final e omite o trecho mantendo o ticker no aviso.
@@ -24,15 +26,22 @@ Uma segunda camada, não determinística, no gateway: um modelo juiz que avalia 
 2. O juiz usa o alias `gemini-flash` do próprio gateway.
 3. A instrução do juiz marca recomendação de compra, venda ou manutenção, preço-alvo, carteira sugerida e juízo de que a carteira ou a posição fica melhor ou pior, mais ou menos arriscada ou diversificada. Descrição de números, fatos e da tese que o investidor declarou não é marcada.
 4. O Igor monta o guardrail pela interface do LiteLLM. Depois, a configuração sai do banco do gateway e vai para o `config.yaml` do `litellm`, e passa a valer dali.
+5. Reprodução do gateway: o que hoje mora só no banco (cadastros e chaves) é levantado nos projetos vizinhos e no gateway, e cada item vai para o `config.yaml` quando o LiteLLM aceitar a forma de arquivo, ou para um script de bootstrap idempotente quando só a API de administração cria. O script lê a master key do `.env` do `litellm`, não imprime chave e pode rodar de novo sem duplicar nada.
+6. As chaves virtuais nascem com o valor que cada projeto já tem no próprio `.env`, para nenhum `.env` precisar mudar depois do bootstrap.
 
 ## Critérios de aceite
 
 1. Pendente. O guardrail aparece na listagem do gateway ligado só à chave `carteira_b3`, em modo que só registra, e uma chamada com a chave do pipeline não passa por ele.
 2. Pendente. Um conjunto de textos com resposta conhecida (as recomendações que o detector pega, o juízo implícito dos relatórios reais e textos neutros do relatório e da conversa) passa pelo juiz, e o resultado (marcou, não marcou, custo e latência a mais) fica registrado no plano, ao lado do que o detector em código achou nos mesmos textos.
 3. Pendente. A configuração está no `config.yaml` do `litellm`, e o gateway sobe com ela sem o cadastro da interface.
+4. Pendente. Existe um inventário, com a origem de cada item (interface, API ou arquivo), de tudo o que o gateway precisa para os projetos funcionarem: servidores MCP e a lista de tools de cada um, agentes A2A, chaves com aliases de modelo, tools, agentes e orçamento, o guardrail e a migração do Postgres.
+5. Pendente. Num gateway limpo, subido à parte com outro nome de projeto do compose e volume próprio (sem tocar no de uso), o bootstrap deixa tudo igual ao inventário, e uma segunda execução não muda nada.
+6. Pendente. O README do `litellm` tem a sequência para quem clona: `.env`, `up`, migração do Postgres e bootstrap, com o que cada projeto vizinho precisa ter no próprio `.env`.
 
 ## Decisões e suposições
 
 Decidido pelo Igor em 2026-12-10: duas camadas, a determinística em código e a não determinística no gateway; o guardrail só na chave `carteira_b3`; a montagem pela interface primeiro, para aprender, e a passagem para código depois.
 
-Proposto pelo agente: o juiz em `logging_only` antes de qualquer bloqueio, com o `gemini-flash` como modelo.
+Decidido pelo Igor em 2026-12-10: levantar o que foi feito pela interface nos projetos vizinhos (MCP, A2A, chaves) e deixar a criação em YAML ou script, pensando em quem clona e executa.
+
+Proposto pelo agente: o juiz em `logging_only` antes de qualquer bloqueio, com o `gemini-flash` como modelo; as chaves criadas com o valor que já está no `.env` de cada projeto; o teste do bootstrap num gateway à parte, para não arriscar o banco em uso.
