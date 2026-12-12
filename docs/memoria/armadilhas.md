@@ -6,3 +6,5 @@
 - O `docker compose` exige a rede externa `agentes-net`, criada uma vez com `docker network create agentes-net`. Sem ela, o compose falha ao subir. Origem: `docker-compose.yml`.
 - O Postgres do gateway só existe na rede privada do compose do `litellm`, sem porta publicada. Usá-lo daqui exige mudar aquele repositório, e isso é decisão do Igor. Origem: `AGENTS.md`.
 - Texto afirmado sobre um vizinho envelhece. Em 2026-12-07 o `AGENTS.md` dizia que o MCP B3 não devolvia o setor e que o destino era o `pipeline-b3`, e os dois estavam errados. Antes de escrever um fato sobre outro projeto, confira o código dele. Origem: skill `conferir-vizinho`.
+- No Windows, `jupyter execute --inplace` sem `PYTHONUTF8=1` grava as fontes do notebook com o acento corrompido (`não` vira `nÃ£o`). O `tests/harness/test_notebooks.py` barra isso. Origem: estudo de memória, 2026-12-10.
+- O `mem0ai` 2.2.1 exige `protobuf<7`, e no lock principal isso rebaixa o `protobuf` da produção, que chega pelo `a2a-sdk`. Por isso o Mem0 roda em `estudos/memoria/mem0/`, com lock próprio. Origem: `uv lock` em 2026-12-10.
