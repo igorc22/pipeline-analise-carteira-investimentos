@@ -118,6 +118,7 @@ pipeline-analise-carteira-investimentos/
     ├── planos/              # como: tarefas, ordem e testes
     ├── decisoes/            # uma decisão por arquivo
     ├── modelos/             # modelo de decisão
+    ├── imagens/             # GIFs do painel e mapas (tema escuro) que o README usa
     ├── registro/            # prompts usados e registro de eficiência
     └── memoria/             # estado atual, vizinhos, armadilhas e glossário
 ```
