@@ -28,3 +28,7 @@ carteiras/*
 
 # Registro local dos barramentos dos hooks
 .harness/
+
+# Estudo de memória: bancos SQLite e dados locais gerados pelos notebooks
+estudos/**/dados/
+estudos/**/*.sqlite*

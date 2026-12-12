@@ -43,7 +43,7 @@ O que vale saber de cada contrato antes de escrever um cliente:
 - Tool que o LLM da carteira precise chamar não mora aqui. O Igor prefere acrescentá-la ao MCP B3 e manter um servidor MCP só, com a decisão final na fase 5 (ver o plano). Este repositório não registra tool local, e cálculo determinístico do grafo (peso, concentração) roda como função, sem virar tool.
 - Toda chamada A2A propaga o trace do LangSmith.
 - Texto que veio de fora (o relatório do pipeline traz trecho de notícia e de página web) entra em prompt dentro de `<conteudo_externo fonte="..." ticker="...">` e nunca é gravado na memória de longo prazo. A memória guarda o que o investidor declarou e os números que o código calculou.
-- A memória está em estudo: o Igor vai levantar frameworks (Mem0, Letta, LangMem e o store do LangGraph) e o checkpointer. Não crie conexão, tabela nem dependência de memória sem perguntar. O que já vale: três camadas (curta, factual e longa), a longa separada da `cvm_docs` do RAG, nada no `/memory` do proxy, e nenhum Postgres próprio neste repositório. Se a memória precisar de banco, é o do gateway.
+- A memória usa o checkpointer e o store do LangGraph, com o LangMem na camada longa (`docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`). A camada factual só é gravada pelo código, com origem `investidor` ou `codigo`. A memória do produto ainda não tem spec: não crie conexão, tabela nem dependência de memória em `src/` antes dela. O que já vale: três camadas (curta, factual e longa), a longa separada da `cvm_docs` do RAG, nada no `/memory` do proxy, e nenhum Postgres próprio neste repositório. Se a memória precisar de banco, é o do gateway.
 - Carteira real é dado pessoal. O `.gitignore` e o `.dockerignore` deixam passar só `carteiras/exemplo.yaml`.
 - Não altere outro repositório do ecossistema a partir daqui sem o Igor autorizar a mudança específica.
 
@@ -98,6 +98,7 @@ pipeline-analise-carteira-investimentos/
 │   ├── relatorio.py         # relatório em função pura, com o detector nos textos de fora
 │   └── linguagem.py         # detector de linguagem de recomendação
 ├── carteiras/               # exemplo.yaml (fictícia); as carteiras reais ficam fora do git
+├── estudos/memoria/         # notebooks do estudo de memória, rodados à mão (o Mem0 num ambiente à parte)
 ├── tests/                   # espelha as pastas de src/fluxo_carteira
 │   └── harness/             # testes do próprio harness (texto, caminhos, cabeçalhos, divergência)
 ├── scripts/                 # gerar_harness.py, validar_commit.py e barramentos.py
