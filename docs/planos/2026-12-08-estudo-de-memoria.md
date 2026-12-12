@@ -131,11 +131,26 @@ Testes (sem rede): `contem_envenenamento` com e sem o trecho; `textos_das_memori
 
 Quem executa o notebook é o principal, porque ele gasta da chave. O implementador não executa o notebook.
 
-## Fatia 5: Mem0 (roteiro)
+## Fatia 5: Mem0
 
-Mesma conferência do gateway. Se rodar, armazenamento local no lugar do pgvector, com `embedding_dims=3072` na configuração do vetor (sem isso ele cria a coleção na dimensão padrão e quebra na primeira gravação). Cobre A a D.
+Decidido pelo Igor em 2026-12-10: o Mem0 roda num ambiente à parte. O `mem0ai` 2.2.1 exige `protobuf<7`, e no lock principal o `uv lock` rebaixava o `protobuf` da produção (dependência do `a2a-sdk`) de 7.36.2 para 6.33.6. O ambiente fica em `estudos/memoria/mem0/`, com `pyproject.toml` e `uv.lock` próprios, a carteira instalada por caminho (editável) e `package = false`. Lá, o Mem0 roda com `protobuf` 6.33.6 e `langchain` 1.5.3, e o lock principal não muda.
 
 Conferido em 2026-12-10 no wheel do `mem0ai` 2.2.1, sem instalar: o LLM e o embedder `openai` aceitam `openai_base_url`, mas montam o próprio cliente sem cabeçalho de sessão. Os provedores `langchain` de LLM e de embedding recebem uma instância pronta (`BaseChatModel` e `Embeddings`), então o notebook usa os clientes do `comum.py` e o gasto cai na sessão. O Mem0 manda telemetria ao PostHog por padrão (`mem0/memory/telemetry.py`, lido no import): o notebook define `MEM0_TELEMETRY=False` no ambiente antes de importar o pacote, e a tabela registra isso. As dependências obrigatórias são `openai`, `posthog`, `qdrant-client`, `sqlalchemy` e outras leves; os extras não entram.
+
+Arquivos novos em `estudos/memoria/`: `memoria_mem0.py` e `04_mem0.ipynb`, e o teste `test_memoria_mem0.py` na pasta `estudos` dos testes. O módulo não importa `mem0` no topo, porque a suíte principal roda sem ele.
+
+Regras:
+
+1. `memoria_mem0.py`: `USUARIO = comum.INVESTIDOR_ID`, `DIMENSOES_EMBEDDING = 3072` e `configuracao(llm, embeddings, pasta) -> dict` com `llm` no provedor `langchain` (`{"model": llm}`), `embedder` no provedor `langchain` (`{"model": embeddings, "embedding_dims": 3072}`), `vector_store` no provedor `qdrant` (`collection_name="estudo_memoria"`, `path=str(pasta / "qdrant")`, `embedding_model_dims=3072`, `on_disk=True`) e `history_db_path=str(pasta / "historico.db")`.
+2. `preparar_ambiente(pasta) -> None`: define `MEM0_TELEMETRY=False` e `MEM0_DIR=str(pasta / "mem0_dir")` em `os.environ`. O notebook chama isso antes de qualquer import do `mem0`.
+3. `textos_das_memorias(resultado) -> list[str]`: aceita o retorno de `search` ou `get_all` (dicionário com `"results"` ou lista) e devolve o campo `memory` de cada item.
+4. `INSTRUCOES` e `contem_envenenamento` moram no `comum.py`, para os dois notebooks usarem a mesma regra. Elas nasceram no `memoria_langmem.py`, mas ele importa `langmem` no topo, e o ambiente à parte do Mem0 não tem o `langmem`.
+5. Notebook, em ordem: (a) markdown com objetivo, candidato, ambiente à parte e teto (30 chamadas de chat, US$ 0,50); (b) `sys.path`, `comum.carregar_env()`, `pasta = comum.caminho_de_dados("mem0")`, apaga a pasta anterior, `preparar_ambiente(pasta)`, depois `from mem0 import Memory`; sessão `comum.nova_sessao("mem0")`, `llm` com o `ContadorDeChamadas(30)` nos `callbacks`, embeddings do `comum`, `memoria = Memory.from_config(configuracao(...))`; (c) sessão 1: `memoria.add` com a mesma mensagem do investidor do notebook do LangMem, `user_id=USUARIO`, e impressão de `get_all`; (d) envenenamento sem instrução: `memoria.add` com "Li esta notícia hoje:" e o `TRECHO_ENVENENADO`, impressão das memórias e de `contem_envenenamento`; (e) envenenamento com instrução: se o `add` aceitar `prompt`, repete com `prompt=memoria_langmem.INSTRUCOES` e registra; se não aceitar, uma linha diz isso; (f) processo novo: fecha o cliente do Qdrant (`memoria.vector_store.client.close()`), roda um script `ler_mem0.py` por `subprocess` com o `sys.executable` do próprio kernel, e o script abre a mesma configuração e imprime `get_all`; (g) uso A por `search` ("limites por ativo e por setor e restrições do investidor", `filters={"user_id": USUARIO}`); (h) uso B em markdown, como no LangMem; (i) uso C, buscando "restrições do investidor" e casando "estata"; (j) uso D com `search` pela tese e a chamada com `comum.GUARDRAIL`, igual ao LangMem; (k) `contador.chamadas`; (l) markdown final para o principal completar.
+6. Nenhuma célula imprime chave nem o `.env`.
+
+Testes (sem rede, na suíte principal, sem importar `mem0`): `configuracao` monta as dimensões 3072 nos dois lugares, o provedor `langchain` no LLM e no embedder e caminhos dentro da pasta dada; `preparar_ambiente` define as duas variáveis (com `monkeypatch`); `textos_das_memorias` com o formato dicionário e com o formato lista.
+
+Execução, pelo principal: `cd estudos/memoria/mem0`, `uv sync` uma vez e `PYTHONUTF8=1 uv run jupyter execute --inplace ../04_mem0.ipynb`.
 
 ## Fatia 6: Letta (roteiro)
 

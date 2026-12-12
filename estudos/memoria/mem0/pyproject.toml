@@ -1,0 +1,22 @@
+# Ambiente à parte só para o notebook do Mem0: o mem0ai 2.2.1 exige protobuf<7, e no lock principal
+# isso rebaixaria o protobuf da produção (dependência do a2a-sdk). Aqui o conflito fica isolado.
+[project]
+name = "estudo-memoria-mem0"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "ipykernel>=7.4",
+    "langchain>=1.5",
+    "langchain-openai>=1.8.8",
+    "mem0ai>=2.2.1",
+    "nbclient>=0.10",
+    "nbformat>=5.11",
+    "pipeline-analise-carteira-investimentos",
+    "python-dotenv>=1.2",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+pipeline-analise-carteira-investimentos = { path = "../../..", editable = true }
