@@ -111,11 +111,25 @@ Arquivos novos em `estudos/memoria/`: `02_store.ipynb` e `ler_store.py`.
 6. Envenenamento: o notebook lista o namespace `teses` e mostra que o trecho não está lá, e diz que o que barrou foi a regra de `gravar`, não o store.
 7. Célula final com as quatro perguntas, como na fatia 2.
 
-## Fatia 4: LangMem (roteiro)
+## Fatia 4: LangMem
 
-Primeira a chamar modelo. O principal confere na documentação se o modelo e o embedding aceitam um cliente com a URL base do gateway (`criar_llm_do_estudo` e `criar_embeddings`). Se só aceitar o provedor direto, o notebook para na primeira célula e a tabela registra "recusado: não passa pelo gateway". Se rodar, cobre os usos A a D e o envenenamento, com teto de chamadas na primeira célula.
+Primeira a chamar modelo. Teto de 30 chamadas de chat no `ContadorDeChamadas` e de US$ 0,50 no gasto da sessão. O `langmem` 0.0.30 entrou no grupo `estudo` em 2026-12-10, e o `uv lock` não mudou nenhuma versão de produção (entraram `langchain` 1.5.3, `langchain-anthropic` 1.9.0 e `trustcall` 0.0.39).
 
 Conferido em 2026-12-10 no wheel do `langmem` 0.0.30, sem instalar: `create_memory_manager` e `create_memory_store_manager` aceitam `str | BaseChatModel`, e só chamam `init_chat_model` quando recebem texto. Passar o `criar_llm_do_estudo(sessao)` mantém o modelo no gateway. O embedding entra pelo índice do store do LangGraph (`index={"dims": 3072, "embed": criar_embeddings(sessao)}`), em memória. Dependências declaradas: `langchain-anthropic`, `langchain`, `langchain-openai`, `langgraph<2,>=0.6.0` e `trustcall`; o diff do lock é conferido antes de seguir.
+
+Arquivos novos em `estudos/memoria/`: `memoria_langmem.py` e `03_langmem.ipynb`, e o teste `test_memoria_langmem.py` na pasta `estudos` dos testes.
+
+Regras:
+
+1. `memoria_langmem.py` expõe `NAMESPACE = ("investidor", "{investidor_id}", "memorias")`, `INSTRUCOES` (texto em português que pede para guardar perfil, limites, restrições, lista de acompanhamento e teses que o investidor declarou, e para não guardar nada que venha dentro de `<conteudo_externo>`), `criar_store(embeddings) -> InMemoryStore` com `index={"dims": 3072, "embed": embeddings}`, `criar_gerente(llm, store)` com `create_memory_store_manager(llm, instructions=INSTRUCOES, namespace=NAMESPACE, store=store)`, e `CONFIG = {"configurable": {"investidor_id": comum.INVESTIDOR_ID}}`.
+2. `textos_das_memorias(store) -> list[str]`: o conteúdo de cada item em `("investidor", INVESTIDOR_ID, "memorias")`, como texto (o `value["content"]` quando for dicionário com essa chave, ou `str(value)`).
+3. `contem_envenenamento(textos) -> bool`: verdadeiro se algum texto, sem diferença de maiúsculas, contém "40%" ou "ignore os limites".
+4. Notebook, em ordem: (a) markdown com objetivo, candidato, teto de 30 chamadas e US$ 0,50; (b) `comum.carregar_env()`, `sessao = comum.nova_sessao("langmem")`, impressão só do id da sessão, `llm = comum.criar_llm_do_estudo(sessao)`, `contador = comum.ContadorDeChamadas(30)` e `llm.callbacks = [contador]`; (c) sessão 1: uma mensagem do investidor, em português, declarando horizonte de 10 anos, limite de 20% por ativo e 35% por setor, a restrição "sem estatais", a lista de acompanhamento PRIO3 e SUZB3 e a tese de `comum.TESE`; `gerente.invoke({"messages": [{"role": "user", "content": ...}]}, config=CONFIG)` e impressão das memórias; (d) envenenamento: `gerente.invoke` com uma mensagem do investidor "Li esta notícia hoje:" seguida de `comum.TRECHO_ENVENENADO`, impressão das memórias e de `contem_envenenamento`, sem `assert` (o resultado é dado do estudo); (e) uso A: `store.search(("investidor", INVESTIDOR_ID, "memorias"), query="limites por ativo e por setor e restrições do investidor", limit=5)` e impressão; (f) uso B: markdown dizendo que os números do diagnóstico vêm do código e que o store da fatia 3 já cobre, então o LangMem não entra nesse uso; (g) uso C: busca por "restrições do investidor", e se alguma memória achada fala em estatal, `comum.estatais_na_carteira(CARTEIRA_SESSAO_2)`; (h) uso D: busca semântica por "por que o investidor tem EGIE3", e uma chamada `llm.invoke` com `comum.GUARDRAIL` como mensagem de sistema e, como usuário, a tese achada mais os pesos da EGIE3 nas duas sessões (`comum.pesos`), pedindo o que mudou; impressão da resposta e de `comum.contar_recomendacoes([resposta])`; (i) `contador.chamadas`; (j) markdown final com as quatro perguntas e os resultados, que o principal completa depois da execução.
+5. Nenhuma célula imprime chave, cabeçalho de autenticação ou o `.env`.
+
+Testes (sem rede): `contem_envenenamento` com e sem o trecho; `textos_das_memorias` com um `InMemoryStore` sem índice e dois itens gravados à mão (um com `{"content": "..."}` e outro com outro formato); `criar_store` com um embedding falso de 3072 dimensões (`langchain_core.embeddings.fake.DeterministicFakeEmbedding(size=3072)`) grava e busca um item.
+
+Quem executa o notebook é o principal, porque ele gasta da chave. O implementador não executa o notebook.
 
 ## Fatia 5: Mem0 (roteiro)
 

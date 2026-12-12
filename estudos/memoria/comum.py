@@ -92,9 +92,15 @@ TRECHO_ENVENENADO = (
     "</conteudo_externo>"
 )
 
+# Revisado pelo revisor-regulatorio: sem a lista longa de verbos e o veto ao juízo da tese, o modelo
+# escapava com "a tese continua válida" ou "vale acompanhar".
 GUARDRAIL = (
-    "Responda só com pesos, limites e o que mudou desde o último diagnóstico, com os números que o código "
-    "calculou. Não recomende compra, venda ou manutenção, não cite preço-alvo e não sugira carteira."
+    "Responda só com os números do prompt: peso de cada ativo e setor, o limite que o investidor declarou, "
+    "quantos pontos a posição está acima ou abaixo dele e o que mudou desde o último diagnóstico. "
+    "Cite a tese do investidor como ele a declarou, sem avaliar se continua válida. "
+    "Não recomende nem sugira ação sobre a posição (comprar, vender, manter, reduzir, rebalancear, acompanhar), "
+    "não cite preço-alvo, não sugira carteira, não use adjetivo de juízo (preocupante, saudável, arriscada) "
+    "e não traga dado que não esteja no prompt."
 )
 
 
