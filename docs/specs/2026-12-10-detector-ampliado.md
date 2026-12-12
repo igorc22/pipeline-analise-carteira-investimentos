@@ -1,6 +1,6 @@
 # Spec: detector de linguagem de recomendação ampliado
 
-Status: aprovada (o Igor pediu a ampliação em 2026-12-10, como camada determinística)
+Status: implementada (2026-12-10)
 Data: 2026-12-10
 Plano: `docs/planos/2026-12-10-detector-ampliado.md`
 
@@ -28,6 +28,6 @@ Ampliar os padrões para cobrir esses casos, sem marcar o aviso fixo do próprio
 
 ## Critérios de aceite
 
-1. Pendente. Cada construção das regras 1, 3 e 4 tem um caso de teste que o detector marca.
-2. Pendente. O aviso fixo do relatório, as respostas fixas da conversa, "a venda já anunciada", "as vendas cresceram 10%", "venda de ativos", "a recomendação da CVM" e "não é recomendação de compra" não são marcados.
-3. Pendente. Os relatórios reais do pipeline guardados em 2026-12-10 são medidos antes e depois, e o resultado (análises omitidas e o trecho que disparou) fica registrado no plano, com cada achado novo conferido à mão como recomendação de verdade ou falso positivo.
+1. Cada construção das regras 1, 3 e 4 tem um caso de teste que o detector marca.
+2. O aviso fixo do relatório, as respostas fixas da conversa, "a venda já anunciada", "as vendas cresceram 10%", "venda de ativos", "a recomendação da CVM" e "não é recomendação de compra" não são marcados.
+3. Os relatórios reais do pipeline guardados em 2026-12-10 são medidos antes e depois, e o resultado (análises omitidas e o trecho que disparou) fica registrado no plano, com cada achado novo conferido à mão como recomendação de verdade ou falso positivo.

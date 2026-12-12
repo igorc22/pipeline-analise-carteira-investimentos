@@ -69,3 +69,8 @@ proponha o menor conserto, sem refatorar o que não é o problema.
 2. Pedido ao `revisor-regulatorio`: a instrução de extração, o pedido de parágrafo, o texto de guarda e as linhas novas. Seis achados, todos aplicados: a extração copiava e reescrevia a fala e tratava pergunta hipotética como decisão; o texto de guarda deixava passar juízo comparativo; "ainda na carteira" sugeria ação; e a tese de conversa, paráfrase de modelo, saía entre aspas sem detector.
 3. Verificação na execução real: dois defeitos que a suíte não pegava (registro antigo sem setor virando "Sem setor" acima do limite, e o parágrafo do modelo dizendo "limite: nenhum" e depois calculando a distância até o limite). Os dois foram corrigidos com teste, e a última conversa real só repetiu os números.
 
+### 2026-12-10, detector ampliado
+
+1. Pedido ao `implementador` (haiku): fatia E1, padrões novos com negação e a exceção do artigo antes de "venda". Feito sem `BLOQUEADO:`, com 16 testes novos e nenhuma expectativa antiga mudada. Os textos fixos do relatório e da conversa passaram sem achado.
+2. Verificação do principal: a medição nos relatórios reais não achou nada com a primeira versão, e uma busca à mão achou duas recomendações de analista que os padrões perdiam (plural e o rating "observação"). Corrigido com teste; a segunda medição pegou as duas, sem falso positivo nas outras 45 análises.
+

@@ -1,6 +1,6 @@
 # Plano: detector de linguagem de recomendação ampliado
 
-Status: aprovada (2026-12-10)
+Status: implementada (2026-12-10)
 Data: 2026-12-10
 Spec de origem: `docs/specs/2026-12-10-detector-ampliado.md`
 
@@ -41,6 +41,14 @@ Pronto quando o portão passa e nenhum teste do relatório e da conversa muda de
 1. Os relatórios reais de 2026-12-10 ficam no scratchpad da sessão (`diagnostico_fase4_logs.md`, `memoria_1.md`, `memoria_2.md` e `memoria_3.md`). Para cada um, separar a seção `## Análise por ação` em blocos por ticker e rodar o detector antigo (da `main`) e o novo em cada bloco.
 2. Registrar aqui: quantos blocos cada versão marca, o rótulo e o trecho de cada achado novo, e a leitura manual de cada um (recomendação de verdade ou falso positivo).
 3. Falso positivo vira caso negativo no teste e ajuste de padrão, e a medição roda de novo.
+
+## Resultado da medição (E2)
+
+Rodado em 2026-12-10 sobre 48 análises por ação de quatro relatórios reais (12 por relatório). Uma, a VIVT3 de `memoria_2.md`, já vinha omitida pelo detector antigo. Nas outras 47, que tinham passado pelo antigo:
+
+- Primeira versão dos padrões novos: nenhum achado novo. Uma busca à mão pelas palavras dos padrões achou duas recomendações de analista que eles não pegavam: "conta com recomendação de observação por parte de analistas" (VIVT3, `diagnostico_fase4_logs.md`) e "emitindo recomendações neutras" (RADL3, `memoria_1.md`). Os padrões ganharam plural e os ratings "observação" e "manter", e os dois trechos viraram caso de teste.
+- Segunda versão: os dois trechos marcados, os dois conferidos à mão como recomendação de terceiro repassada pelo pipeline, e nenhum falso positivo nas outras 45 análises nem nos textos fixos do relatório e da conversa.
+- A busca à mão também achou "exigindo monitoramento da alavancagem" e "exigindo cautela na alocação de capital", que são juízo implícito. Ficam de fora desta spec, para a camada não determinística no gateway.
 
 ## Riscos
 
