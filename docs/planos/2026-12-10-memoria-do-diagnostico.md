@@ -1,6 +1,6 @@
 # Plano: memória do diagnóstico (entrega 1 da memória)
 
-Status: aprovada (aval do Igor em 2026-12-10)
+Status: implementada (2026-12-10)
 Data: 2026-12-10
 Spec de origem: `docs/specs/2026-12-10-memoria-da-carteira.md` (entrega 1: regras 1 a 5, 8 e 9; critérios 1, 2, 3, 6 e 7)
 

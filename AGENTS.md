@@ -6,7 +6,7 @@ Este arquivo orienta agentes de código (Claude Code, Codex, Cursor e similares)
 
 Orquestrador de carteira do ecossistema B3. Ele recebe as posições de uma carteira de 10 a 15 ações, pede a análise de cada ação ao pipeline de inteligência financeira por A2A, através do gateway LiteLLM, e escreve um relatório rotulado `[Diagnóstico da Carteira]`. O perfil do investidor, a conversa em andamento e o histórico de diagnósticos ficam em três camadas de memória no Postgres do gateway.
 
-Estado atual: setup e fases 1 a 4 feitos. O pacote `src/fluxo_carteira` lê a carteira, fala com o gateway por LLM, MCP e A2A, roda o grafo LangGraph (`grafo.py`), calcula a concentração e o risco da carteira sobre um ano de fechamentos, contra o IBOV e o CDI (`metricas.py`), e monta o relatório em código, sem LLM (`relatorio.py`). `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` faz o diagnóstico inteiro, com 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`), e rodou dentro do container em 2026-12-09. Não há `Makefile`. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
+Estado atual: setup e fases 1 a 4 feitos, e a primeira entrega da memória (fase 5). O pacote `src/fluxo_carteira` lê a carteira, fala com o gateway por LLM, MCP e A2A, roda o grafo LangGraph (`grafo.py`), calcula a concentração e o risco da carteira sobre um ano de fechamentos, contra o IBOV e o CDI (`metricas.py`), e monta o relatório em código, sem LLM (`relatorio.py`). `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` faz o diagnóstico inteiro, com 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`), e rodou dentro do container em 2026-12-09. Não há `Makefile`. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
 
 O desenvolvimento é guiado por especificação. A spec fica em `docs/specs/`, o plano em `docs/planos/` (o das fases é `docs/planos/2026-11-16-fases-da-carteira.md`) e cada decisão em `docs/decisoes/`. Spec e plano levam no cabeçalho o status (rascunho, aprovada, implementada ou substituída), a data e a spec de origem, e plano só começa com a spec aprovada. Escreva esses documentos nessas pastas, em português, e não em pasta de plugin ou de ferramenta. As regras de carteira decididas são o peso de cada posição e de cada setor, comparados com os limites que o investidor declarou no perfil, e as métricas da fase 4 (`docs/specs/2026-12-09-metricas-da-carteira.md`): concentração, risco, correlação, contribuição ao risco e comparação com o IBOV e o CDI. A distância até uma alocação-alvo ainda não foi decidida, então não a implemente por conta própria, nem outra métrica fora dessa spec.
 
@@ -19,7 +19,7 @@ Este repositório não importa código de nenhum outro. Ele conversa com os vizi
 | Gateway LiteLLM (`litellm`) | `http://litellm:4000` | `http://localhost:4000` | chat e embeddings pelos aliases `gemini-flash`, `gemini-pro`, `claude-sonnet` e `embedding` |
 | Pipeline B3 por A2A, pelo gateway (agente `pipeline-b3-mcp`) | `http://litellm:4000/a2a/pipeline-b3-mcp` | `http://localhost:4000/a2a/pipeline-b3-mcp` | análise de uma ação, com relatório em markdown e em JSON |
 | MCP B3 (`mcp-server-b3-finance`), pelo gateway | `http://litellm:4000/mcp/`, tools `b3_finance-*` | `http://localhost:4000/mcp/` | cotação, setor e um ano de fechamentos das posições, do IBOV e do CDI diário, com a chave virtual liberando só `get_stock_quote`, `get_company_profile`, `get_historical_prices` e `get_cdi_history` |
-| Postgres com pgvector (compose do `litellm`) | ainda fora da rede | sem porta publicada | banco `agentes`, reservado à memória e ao RAG, se o estudo de memória escolher usá-lo |
+| Postgres com pgvector (compose do `litellm`) | `postgres-agentes:5432`, banco `agentes` | sem porta publicada | memória da carteira no schema `carteira`, com o papel `carteira_memoria` e a URL em `CARTEIRA_MEMORIA_URL`; o banco `litellm` fica fechado para esse papel |
 
 O que vale saber de cada contrato antes de escrever um cliente:
 
@@ -31,7 +31,7 @@ O que vale saber de cada contrato antes de escrever um cliente:
 - O nome de cada tool MCP ganha o prefixo do servidor cadastrado no gateway (`b3_finance-get_stock_quote`), e a chave virtual define quais tools a carteira enxerga.
 - O setor da ação vem de `get_company_profile` do MCP B3 (campos `setor` e `subsetor`, da Brapi), que o servidor já tem entre as 12 tools. A carteira não mantém tabela própria de setores e não pede campo novo ao MCP para isso.
 - O JSON do relatório do pipeline (`RelatorioFinal`) traz `resumo`, `indicadores` (textos no formato `Nome: valor`), `contexto`, `riscos`, `limitacoes` e `diagnostico`. Não traz preço, setor nem métrica de risco como campo. A carteira lê cotação, histórico e setor do MCP B3 pelo gateway.
-- O Postgres do compose do `litellm` só existe na rede privada daquele compose. Se a memória for usar esse banco, colocá-lo na `agentes-net` e criar usuário e schema são mudanças naquele repositório, que é decisão do Igor.
+- O Postgres do gateway está na `agentes-net` desde 2026-12-10, com o apelido `postgres-agentes`. O papel `carteira_memoria` só entra no banco `agentes`, e as tabelas do `PostgresStore` ficam no schema `carteira`. Papel ou schema novo é mudança no repositório `litellm`, por `postgres/migracoes/`.
 
 ## Regras que não mudam
 
@@ -43,7 +43,7 @@ O que vale saber de cada contrato antes de escrever um cliente:
 - Tool que o LLM da carteira precise chamar não mora aqui. O Igor prefere acrescentá-la ao MCP B3 e manter um servidor MCP só, com a decisão final na fase 5 (ver o plano). Este repositório não registra tool local, e cálculo determinístico do grafo (peso, concentração) roda como função, sem virar tool.
 - Toda chamada A2A propaga o trace do LangSmith.
 - Texto que veio de fora (o relatório do pipeline traz trecho de notícia e de página web) entra em prompt dentro de `<conteudo_externo fonte="..." ticker="...">` e nunca é gravado na memória de longo prazo. A memória guarda o que o investidor declarou e os números que o código calculou.
-- A memória usa o checkpointer e o store do LangGraph, com o LangMem na camada longa (`docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`). A camada factual só é gravada pelo código, com origem `investidor` ou `codigo`. A memória do produto ainda não tem spec: não crie conexão, tabela nem dependência de memória em `src/` antes dela. O que já vale: três camadas (curta, factual e longa), a longa separada da `cvm_docs` do RAG, nada no `/memory` do proxy, e nenhum Postgres próprio neste repositório. Se a memória precisar de banco, é o do gateway.
+- A memória usa o checkpointer e o store do LangGraph, com o LangMem na camada longa (`docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`). A camada factual só é gravada pelo código, com origem `investidor` ou `codigo`. A memória do produto segue `docs/specs/2026-12-10-memoria-da-carteira.md`: a entrega 1 (perfil, último diagnóstico e teses no store, em `memoria.py`) está feita, e a conversa com o checkpointer e o LangMem é a entrega 2. O que já vale: três camadas (curta, factual e longa), a longa separada da `cvm_docs` do RAG, nada no `/memory` do proxy, e nenhum Postgres próprio neste repositório. Se a memória precisar de banco, é o do gateway.
 - Carteira real é dado pessoal. O `.gitignore` e o `.dockerignore` deixam passar só `carteiras/exemplo.yaml`.
 - Não altere outro repositório do ecossistema a partir daqui sem o Igor autorizar a mudança específica.
 
@@ -94,6 +94,9 @@ pipeline-analise-carteira-investimentos/
 │   ├── pesos.py             # peso por ativo e por setor, funções puras
 │   ├── historicos.py        # um ano de fechamentos, o IBOV e o CDI diário pelo MCP B3
 │   ├── metricas.py          # concentração, risco, correlação, contribuição e beta, funções puras
+│   ├── comparacao.py        # diferença desde o último diagnóstico e restrições violadas, funções puras
+│   ├── indicadores.py       # indicadores das teses pelo get_fundamental_data do MCP B3
+│   ├── memoria.py           # perfil, diagnósticos e teses no store do LangGraph (Postgres do gateway)
 │   ├── grafo.py             # grafo LangGraph: coleta, análises em paralelo, pesos e relatório
 │   ├── relatorio.py         # relatório em função pura, com o detector nos textos de fora
 │   └── linguagem.py         # detector de linguagem de recomendação
