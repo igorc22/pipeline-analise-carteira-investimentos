@@ -22,3 +22,11 @@ def test_execucao_real_da_fase_4_registrada():
     fases = (RAIZ / "docs" / "planos" / "2026-11-16-fases-da-carteira.md").read_text(encoding="utf-8")
     assert "sessão `carteira-exemplo-cf7a14a3`" in fases
     assert "com os 12 ativos, o IBOV e o CDI" in fases
+
+
+# cobre: 2026-12-10-memoria-da-carteira CA1
+# cobre: 2026-12-10-memoria-da-carteira CA6
+def test_execucao_real_da_memoria_registrada():
+    fases = (RAIZ / "docs" / "planos" / "2026-11-16-fases-da-carteira.md").read_text(encoding="utf-8")
+    assert "sessões `carteira-exemplo-da95f071` e `carteira-exemplo-126105bf`" in fases
+    assert "não devolveu o mesmo texto gravado em `cvm_docs`" in fases

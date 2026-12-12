@@ -7,7 +7,7 @@ Trocar de modelo é trocar o alias no gateway ou em CARTEIRA_LLM_ALIAS. O fallba
 import os
 
 import httpx
-from langchain_openai import ChatOpenAI
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from fluxo_carteira.rastreio import cabecalhos_de_rastreio
 
@@ -64,6 +64,23 @@ def criar_llm(alias: str | None = None) -> ChatOpenAI:
         max_retries=0,
         # None = padrão do modelo: o gateway e o provedor recomendam não mexer na temperatura.
         temperature=None,
+        http_client=sincrono,
+        http_async_client=assincrono,
+    )
+
+
+def criar_embeddings(dimensoes: int = 1536) -> OpenAIEmbeddings:
+    """Embeddings do alias `embedding` pelo gateway, com a mesma regra de retry e rastreio do LLM."""
+    url_base = os.getenv("LITELLM_BASE_URL", URL_PADRAO).rstrip("/")
+    sincrono, assincrono = _criar_clientes_http()
+    return OpenAIEmbeddings(
+        model="embedding",
+        dimensions=dimensoes,
+        base_url=f"{url_base}/v1",
+        api_key=os.getenv("LITELLM_API_KEY") or CHAVE_AUSENTE,
+        max_retries=0,
+        # Texto cru: o tokenizador do SDK não conhece o modelo que o gateway roteia.
+        check_embedding_ctx_length=False,
         http_client=sincrono,
         http_async_client=assincrono,
     )

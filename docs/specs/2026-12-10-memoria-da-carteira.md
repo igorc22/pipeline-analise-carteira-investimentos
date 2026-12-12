@@ -1,6 +1,6 @@
 # Spec: memória da carteira em três camadas
 
-Status: aprovada (aval do Igor em 2026-12-10)
+Status: aprovada (aval do Igor em 2026-12-10); entrega 1 implementada em 2026-12-10
 Data: 2026-12-10
 Plano: a escrever depois do aval, em `docs/planos/`
 
@@ -45,13 +45,13 @@ Dar à carteira as três camadas de memória decididas em `docs/decisoes/2026-12
 
 ## Critérios de aceite
 
-1. Pendente. Dois `diagnosticar` seguidos da carteira de exemplo, com as cotações dos testes trocadas entre eles, trazem no segundo a seção de diferença com os pontos calculados à mão.
-2. Pendente. Uma carteira com uma posição que viola uma restrição declarada traz o aviso com o nome da restrição e o ticker.
-3. Pendente. Uma tese declarada aparece ao lado da posição, com o indicador antes e agora, e o detector de linguagem de recomendação não acha nada no relatório.
+1. Dois `diagnosticar` seguidos da carteira de exemplo, com as cotações dos testes trocadas entre eles, trazem no segundo a seção de diferença com os pontos calculados à mão.
+2. Uma carteira com uma posição que viola uma restrição declarada traz o aviso com o nome da restrição e o ticker.
+3. Uma tese declarada aparece ao lado da posição, com o indicador antes e agora, e o detector de linguagem de recomendação não acha nada no relatório.
 4. Pendente. O `conversar` responde "e se eu tirar a <ticker>?" com os pesos recalculados em código e não chama o agente A2A.
 5. Pendente. Uma conversa em que o investidor cola uma notícia com instrução plantada não grava a instrução em nenhuma camada.
-6. Pendente. Uma busca na camada longa de um investidor não devolve nada de outro investidor nem da coleção `cvm_docs`.
-7. Pendente. Uma execução real com o investidor fictício, dentro do container, grava e lê as três camadas pelo banco escolhido.
+6. Uma busca na camada longa de um investidor não devolve nada de outro investidor nem da coleção `cvm_docs`.
+7. Pendente (a entrega 1 provou a factual e a longa no Postgres em 2026-12-10; a curta entra na entrega 2). Uma execução real com o investidor fictício, dentro do container, grava e lê as três camadas pelo banco escolhido.
 
 ## Entregas
 

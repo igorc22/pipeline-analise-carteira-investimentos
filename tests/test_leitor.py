@@ -1,4 +1,5 @@
 # cobre: 2026-11-16-carteira-diagnostico CA1
+import re
 from pathlib import Path
 
 import pytest
@@ -59,3 +60,91 @@ def test_arquivo_inexistente_e_yaml_quebrado_viram_carteira_invalida(tmp_path):
     quebrado.write_text("investidor_id: [\n", encoding="utf-8")
     with pytest.raises(CarteiraInvalida):
         ler_carteira(quebrado)
+
+
+def _com_perfil(tmp_path, perfil: str, posicoes: str = "  - {ticker: VALE3, quantidade: 10}\n"):
+    arquivo = tmp_path / "c.yaml"
+    arquivo.write_text(f"investidor_id: teste\nperfil:\n{perfil}posicoes:\n{posicoes}", encoding="utf-8")
+    return arquivo
+
+
+def test_exemplo_traz_horizonte_restricao_acompanhamento_e_teses():
+    perfil = ler_carteira(EXEMPLO).perfil
+    assert perfil.horizonte_anos == 10
+    assert [(r.nome, r.tickers) for r in perfil.restricoes] == [("sem estatais", ["BBAS3", "PETR4", "CMIG4"])]
+    assert perfil.acompanhamento == ["PRIO3"]
+    teses = {t.ticker: t for t in perfil.teses}
+    assert teses["EGIE3"].texto == "Comprei pelos dividendos."
+    assert teses["EGIE3"].indicador == "dividend_yield"
+    assert teses["WEGE3"].texto == "Exportação e motores elétricos."
+    assert teses["WEGE3"].indicador is None
+
+
+def test_carteira_sem_os_campos_novos_continua_valida(tmp_path):
+    perfil = ler_carteira(_carteira(tmp_path, "  - {ticker: VALE3, quantidade: 10}\n")).perfil
+    assert perfil.horizonte_anos is None
+    assert perfil.restricoes == []
+    assert perfil.acompanhamento == []
+    assert perfil.teses == []
+
+
+@pytest.mark.parametrize("horizonte", ["0", "-3"])
+def test_horizonte_nao_positivo_e_recusado(tmp_path, horizonte):
+    arquivo = _com_perfil(tmp_path, f"  horizonte_anos: {horizonte}\n")
+    with pytest.raises(CarteiraInvalida, match="horizonte"):
+        ler_carteira(arquivo)
+
+
+@pytest.mark.parametrize("ticker", ["VALE", "vale3"])
+def test_ticker_de_restricao_fora_do_formato_e_recusado(tmp_path, ticker):
+    perfil = f"  restricoes:\n    - {{nome: sem x, tickers: [{ticker}]}}\n"
+    with pytest.raises(CarteiraInvalida, match=ticker):
+        ler_carteira(_com_perfil(tmp_path, perfil))
+
+
+def test_ticker_repetido_em_restricao_e_recusado(tmp_path):
+    perfil = "  restricoes:\n    - {nome: sem x, tickers: [VALE3, VALE3]}\n"
+    with pytest.raises(CarteiraInvalida, match="VALE3"):
+        ler_carteira(_com_perfil(tmp_path, perfil))
+
+
+def test_restricao_sem_nome_ou_sem_ticker_e_recusada(tmp_path):
+    with pytest.raises(CarteiraInvalida):
+        ler_carteira(_com_perfil(tmp_path, '  restricoes:\n    - {nome: "", tickers: [VALE3]}\n'))
+    with pytest.raises(CarteiraInvalida):
+        ler_carteira(_com_perfil(tmp_path, "  restricoes:\n    - {nome: sem x, tickers: []}\n"))
+
+
+def test_acompanhamento_fora_do_formato_e_recusado(tmp_path):
+    with pytest.raises(CarteiraInvalida, match="vale"):
+        ler_carteira(_com_perfil(tmp_path, "  acompanhamento: [vale]\n"))
+
+
+def test_tese_de_ativo_fora_da_carteira_e_recusada_com_a_mensagem(tmp_path):
+    perfil = '  teses:\n    - {ticker: PRIO3, texto: "Aposta em petróleo."}\n'
+    with pytest.raises(CarteiraInvalida, match=re.escape("PRIO3: tese de um ativo fora da carteira")):
+        ler_carteira(_com_perfil(tmp_path, perfil))
+
+
+def test_tese_com_ticker_fora_do_formato_e_recusada(tmp_path):
+    perfil = '  teses:\n    - {ticker: VALE, texto: "Minério."}\n'
+    with pytest.raises(CarteiraInvalida, match="VALE"):
+        ler_carteira(_com_perfil(tmp_path, perfil))
+
+
+def test_tese_com_texto_vazio_e_recusada(tmp_path):
+    perfil = '  teses:\n    - {ticker: VALE3, texto: ""}\n'
+    with pytest.raises(CarteiraInvalida):
+        ler_carteira(_com_perfil(tmp_path, perfil))
+
+
+def test_indicador_desconhecido_na_tese_e_recusado_com_o_ticker(tmp_path):
+    perfil = '  teses:\n    - {ticker: VALE3, texto: "Minério.", indicador: ev_ebitda}\n'
+    with pytest.raises(CarteiraInvalida, match="VALE3.*ev_ebitda"):
+        ler_carteira(_com_perfil(tmp_path, perfil))
+
+
+@pytest.mark.parametrize("indicador", ["dividend_yield", "pl", "roe"])
+def test_indicador_conhecido_na_tese_e_aceito(tmp_path, indicador):
+    perfil = f'  teses:\n    - {{ticker: VALE3, texto: "Minério.", indicador: {indicador}}}\n'
+    assert ler_carteira(_com_perfil(tmp_path, perfil)).perfil.teses[0].indicador == indicador

@@ -1,4 +1,7 @@
+from contextlib import contextmanager
+
 import pytest
+from langgraph.store.memory import InMemoryStore
 from langsmith.run_helpers import is_traceable_function
 from servidor_a2a_falso import AGENTE, ServidorA2AFalso
 from servidor_mcp_falso import ServidorMCPFalso
@@ -132,3 +135,27 @@ def test_gateway_fora_do_ar_sai_com_um_sem_expor_o_endereco(tmp_path, monkeypatc
 def test_diagnosticar_sem_caminho_mostra_o_uso(capsys):
     assert despachar(["diagnosticar"]) == 2
     assert "uso:" in capsys.readouterr().err
+
+
+def test_sem_url_de_memoria_o_relatorio_traz_o_aviso(tmp_path, monkeypatch, servidor, cliente_mcp_falso, capsys):
+    monkeypatch.delenv("CARTEIRA_MEMORIA_URL", raising=False)
+    caminho = _escrever(tmp_path, CARTEIRA_VALIDA)
+    assert despachar(["diagnosticar", str(caminho)]) == 0
+    assert "- memória desligada: CARTEIRA_MEMORIA_URL não definida" in capsys.readouterr().out
+
+
+def test_com_url_de_memoria_abre_o_store_e_nao_avisa(tmp_path, monkeypatch, servidor, cliente_mcp_falso, capsys):
+    url = "postgresql://carteira_memoria:senha@postgres-agentes:5432/agentes"
+    monkeypatch.setenv("CARTEIRA_MEMORIA_URL", url)
+    abertos = []
+
+    @contextmanager
+    def abrir_falso(conexao, embeddings):
+        abertos.append(conexao)
+        yield InMemoryStore()
+
+    monkeypatch.setattr("fluxo_carteira.cli.abrir_store", abrir_falso)
+    caminho = _escrever(tmp_path, CARTEIRA_VALIDA)
+    assert despachar(["diagnosticar", str(caminho)]) == 0
+    assert abertos == [url]
+    assert "memória desligada" not in capsys.readouterr().out
