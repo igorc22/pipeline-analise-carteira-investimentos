@@ -73,7 +73,9 @@ Regras:
 
 1. `python -m fluxo_carteira conversar ARQUIVO [--thread ID]`: lê a carteira (só para o `investidor_id`), exige `CARTEIRA_MEMORIA_URL` (sem ela, sai com 2 e a mensagem "a conversa precisa da memória: defina CARTEIRA_MEMORIA_URL"), abre o store e o checkpointer, e usa a thread dada ou cria `conversa-<investidor>-<8 hex>`, impressa no stderr. Lê perguntas da entrada padrão, uma por linha, até "sair" ou fim da entrada, e imprime cada resposta. No fim, se a thread tem mensagens do investidor, extrai e grava as teses e imprime quantas gravou. A sessão do gateway é a própria thread.
 2. `ContextoDeMemoria` ganha `teses_conversa: list[dict] = []`; o grafo do diagnóstico lê `ler_teses_da_conversa` no `ler_memoria`.
-3. No relatório, a seção de teses passa a sair também quando só há tese de conversa, e cada uma vira `- dita em conversa em <dd/mm/aaaa>: "<texto>"`, depois das declaradas no YAML.
+3. No relatório, a seção de teses passa a sair também quando só há tese de conversa, e cada uma vira `- registrada a partir da conversa de <dd/mm/aaaa>: <texto>`, sem aspas, depois das declaradas no YAML. O texto passa pelo detector e, com achado, vira "texto omitido: a frase extraída traz linguagem de recomendação".
+
+Revisão do `revisor-regulatorio` em 2026-12-10, aplicada pelo principal: a instrução de extração passou a pedir a frase do investidor sem reescrever e a não tratar pergunta hipotética como decisão; o texto de guarda da conversa ganhou o veto a juízo comparativo ("fica mais diversificada", "resolve o limite") e deixou de pedir o que mudou desde o último diagnóstico, que o prompt não traz; o pedido de parágrafo passou a proibir comparar com a carteira atual; a linha de restrição perdeu o "ainda"; e a tese de conversa saiu das aspas e passou pelo detector. Com isso, o texto de guarda da conversa deixou de ser igual ao do estudo, e o teste confere só o trecho envenenado.
 
 Testes: a CLI sem URL sai com 2 e a mensagem; a seção de teses com uma tese de conversa, saída exata; o grafo lê as teses de conversa do store.
 

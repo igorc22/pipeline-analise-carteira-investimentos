@@ -417,3 +417,45 @@ def test_duas_chamadas_com_a_mesma_entrada_devolvem_o_mesmo_texto():
     assert primeira == segunda
     for proibido in (chr(0x2014), chr(0x2013), chr(0x2713), chr(0x2717)):
         assert proibido not in primeira
+
+
+def test_tese_de_conversa_sai_depois_das_declaradas_no_yaml():
+    memoria = replace(
+        _memoria(),
+        teses_conversa=[{"texto": "Vou manter a EGIE3 pelos dividendos.", "data": "2026-12-10"}],
+    )
+
+    texto = _relatorio(memoria=memoria)
+
+    assert (
+        '## Teses declaradas\n\n- VALE3: "Minério em alta."\n'
+        '- ITUB4: "Dividend pagador." Dividend yield: 4,1% no diagnóstico anterior, 4,3% agora.\n'
+        '- registrada a partir da conversa de 10/12/2026: Vou manter a EGIE3 pelos dividendos.\n\n## Análise por ação'
+    ) in texto
+
+
+def test_so_tese_de_conversa_abre_a_secao_de_teses():
+    memoria = ContextoDeMemoria(
+        anterior=None,
+        diferencas_ativos=[],
+        diferencas_setores=[],
+        violacoes=[],
+        teses=[],
+        indicadores_agora={},
+        teses_conversa=[{"texto": "Vou manter a EGIE3 pelos dividendos.", "data": "2026-12-10"}],
+    )
+
+    texto = _relatorio(memoria=memoria)
+
+    assert (
+        '## Teses declaradas\n\n- registrada a partir da conversa de 10/12/2026: Vou manter a EGIE3 pelos dividendos.'
+        "\n\n## Análise por ação"
+    ) in texto
+
+
+def test_tese_de_conversa_com_recomendacao_sai_omitida():
+    from fluxo_carteira.relatorio import TESE_DE_CONVERSA_OMITIDA, _linha_de_conversa
+
+    linha = _linha_de_conversa({"texto": "Recomendo vender VALE3 se cair.", "data": "2026-12-10"})
+    assert linha == f"- registrada a partir da conversa de 10/12/2026: {TESE_DE_CONVERSA_OMITIDA}"
+

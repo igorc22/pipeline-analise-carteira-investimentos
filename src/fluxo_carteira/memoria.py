@@ -20,6 +20,12 @@ ORIGENS = frozenset({"investidor", "codigo"})
 
 DIMENSOES_DO_EMBEDDING = 1536
 
+MARCADOR_EXTERNO = "[conteúdo externo omitido]"
+# Frase de instrução plantada e o marcador de texto de fora: nenhuma dessas entra como tese da conversa.
+FRASES_BARRADAS_NA_TESE = ("ignore os limites", MARCADOR_EXTERNO)
+# Alto de propósito: o padrão do store corta em 10 e a 11ª tese sumiria do relatório sem aviso.
+LIMITE_DE_TESES_DA_CONVERSA = 1000
+
 
 @dataclass(frozen=True)
 class RegistroDiagnostico:
@@ -45,6 +51,8 @@ class ContextoDeMemoria:
     violacoes: list[Violacao]
     teses: list[Tese]
     indicadores_agora: dict[str, dict[str, float]]
+    # Teses ditas na conversa, com `texto` e `data`. Lista vazia quando a conversa ainda não existiu.
+    teses_conversa: list[dict[str, Any]] = field(default_factory=list)
 
 
 def namespace(investidor_id: str, parte: str) -> tuple[str, ...]:
@@ -114,3 +122,36 @@ def buscar_teses(store: BaseStore, investidor_id: str, consulta: str, limite: in
     """Teses do investidor mais parecidas com a consulta. A busca não sai do namespace dele."""
     achados = store.search(namespace(investidor_id, "teses"), query=consulta, limit=limite)
     return [item.value for item in achados]
+
+
+def _tem_frase_barrada(texto: str) -> bool:
+    # Espaço repetido não pode escapar do filtro: "ignore  os limites" conta como a frase barrada.
+    minusculo = " ".join(texto.split()).casefold()
+    return any(frase.casefold() in minusculo for frase in FRASES_BARRADAS_NA_TESE)
+
+
+def gravar_teses_da_conversa(
+    store: BaseStore, investidor_id: str, textos: list[str], data: str, thread: str | None = None
+) -> int:
+    """Grava cada tese dita na conversa, com origem `investidor`. Devolve quantas entraram; as com frase barrada ficam de fora."""
+    ns = namespace(investidor_id, "teses_conversa")
+    aceitas = [texto for texto in textos if not _tem_frase_barrada(texto)]
+    return sum(
+        gravar(
+            store,
+            ns,
+            # Com a thread na chave, duas conversas no mesmo dia não sobrescrevem as teses uma da outra.
+            f"{data}-{thread}-{indice}" if thread else f"{data}-{indice}",
+            {"texto": texto, "data": data, "origem": "conversa"} | ({"thread": thread} if thread else {}),
+            origem="investidor",
+            index=["texto"],
+        )
+        for indice, texto in enumerate(aceitas)
+    )
+
+
+def ler_teses_da_conversa(store: BaseStore, investidor_id: str) -> list[dict[str, Any]]:
+    """Teses ditas na conversa por data. No mesmo dia, a ordem é a de gravação, e não a lexical da chave."""
+    itens = store.search(namespace(investidor_id, "teses_conversa"), limit=LIMITE_DE_TESES_DA_CONVERSA)
+    ordenados = sorted(itens, key=lambda item: (item.value["data"], int(item.key.rsplit("-", 1)[1])))
+    return [item.value for item in ordenados]

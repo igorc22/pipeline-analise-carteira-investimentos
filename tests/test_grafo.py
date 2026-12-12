@@ -17,6 +17,7 @@ from fluxo_carteira.grafo import (
     diagnosticar,
 )
 from fluxo_carteira.mcp_b3 import ClienteMCP
+from fluxo_carteira.memoria import gravar_teses_da_conversa
 from fluxo_carteira.modelos import Carteira, PerfilInvestidor, Posicao, Tese
 from fluxo_carteira.rastreio import sessao_da_execucao
 from fluxo_carteira.relatorio import AVISO_FIXO
@@ -269,3 +270,11 @@ async def test_sem_store_o_relatorio_nao_tem_secao_de_memoria(servidor_mcp, serv
     texto = await _rodar(servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}, teses))
     assert "## Desde o último diagnóstico" not in texto
     assert "## Teses declaradas" not in texto
+
+
+@pytest.mark.asyncio
+async def test_teses_ditas_em_conversa_aparecem_no_relatorio(servidor_mcp, servidor_a2a):
+    store = _store_de_memoria()
+    gravar_teses_da_conversa(store, "teste", ["Vou manter a EGIE3 pelos dividendos."], "2026-12-10")
+    texto = await _rodar(servidor_mcp, servidor_a2a, _carteira_com({"VALE3": 100, "ITUB4": 300}), store=store)
+    assert '- registrada a partir da conversa de 10/12/2026: Vou manter a EGIE3 pelos dividendos.' in texto

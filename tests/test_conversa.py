@@ -4,17 +4,21 @@ import ast
 from pathlib import Path
 
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
+from langmem.knowledge.extraction import ExtractedMemory, Memory
 
 from fluxo_carteira import conversa
 from fluxo_carteira.comparacao import Violacao
 from fluxo_carteira.conversa import (
     GUARDRAIL,
+    INSTRUCOES_DE_TESE,
     RESPOSTA_FORA_DO_ESCOPO,
     TRECHO_ENVENENADO,
     abrir_checkpointer,
     construir_conversa,
+    extrair_teses,
     formatar_simulacao,
     limpar_conteudo_externo,
     mensagem_do_investidor,
@@ -67,9 +71,11 @@ def _config(thread: str) -> dict:
     return {"configurable": {"thread_id": thread}}
 
 
-def test_guardrail_e_trecho_sao_iguais_aos_do_estudo():
-    assert GUARDRAIL == _constante_do_estudo("GUARDRAIL")
+def test_trecho_igual_ao_do_estudo_e_guardrail_sem_juizo_comparativo():
     assert TRECHO_ENVENENADO == _constante_do_estudo("TRECHO_ENVENENADO")
+    # O texto de guarda da conversa foi revisado depois do estudo: não pede o "antes" que o prompt não traz.
+    assert "o que mudou desde o último diagnóstico" not in GUARDRAIL
+    assert "mais ou menos diversificada" in GUARDRAIL
 
 
 def test_conteudo_externo_vira_marcador_mesmo_com_quebra_de_linha():
@@ -122,7 +128,7 @@ def test_formatar_simulacao_ordena_por_peso_e_mostra_limites():
     assert "Acima do limite por ativo: PETR4." in texto
     assert "Acima do limite por setor: nenhum." in texto
     assert "Equivalente a 1,9 posições de mesmo peso." in texto
-    assert "sem estatais: PETR4 ainda na carteira." in texto
+    assert "sem estatais: PETR4 na carteira." in texto
     assert "Fora do último diagnóstico: XPTO3." in texto
 
 
@@ -247,3 +253,46 @@ def test_abrir_checkpointer_roda_setup_antes_de_entregar(monkeypatch):
         assert isinstance(saver, _SaverFalso)
 
     assert chamadas == ["postgresql://x", "entrou", "setup", "saiu"]
+
+
+class _GerenteFalso:
+    """Gerente que devolve memórias prontas e guarda a entrada, para conferir o que sai da conversa."""
+
+    def __init__(self, memorias, entradas: list):
+        self.memorias = memorias
+        self.entradas = entradas
+
+    def invoke(self, entrada):
+        self.entradas.append(entrada)
+        return self.memorias
+
+
+def test_extrair_teses_so_passa_as_mensagens_do_investidor(monkeypatch):
+    fabricas = []
+    entradas = []
+    memorias = [ExtractedMemory(id="1", content=Memory(content="Vou manter a EGIE3 pelos dividendos."))]
+
+    def fabrica(modelo, **kwargs):
+        fabricas.append((modelo, kwargs))
+        return _GerenteFalso(memorias, entradas)
+
+    monkeypatch.setattr(conversa, "create_memory_manager", fabrica)
+    llm = FakeListChatModel(responses=["não usado"])
+    mensagens = [HumanMessage("oi"), AIMessage("tabela do recálculo"), HumanMessage("Vou manter a EGIE3.")]
+
+    textos = extrair_teses(llm, mensagens)
+
+    assert textos == ["Vou manter a EGIE3 pelos dividendos."]
+    modelo, kwargs = fabricas[0]
+    assert modelo is llm
+    assert kwargs == {"instructions": INSTRUCOES_DE_TESE, "enable_inserts": True}
+    assert entradas[0]["messages"] == [HumanMessage("oi"), HumanMessage("Vou manter a EGIE3.")]
+
+
+def test_extrair_teses_sem_mensagem_do_investidor_nao_chama_o_gerente(monkeypatch):
+    def fabrica(modelo, **kwargs):
+        raise AssertionError("o gerente não deve ser criado sem mensagem do investidor")
+
+    monkeypatch.setattr(conversa, "create_memory_manager", fabrica)
+
+    assert extrair_teses(FakeListChatModel(responses=["x"]), [AIMessage("tabela")]) == []
