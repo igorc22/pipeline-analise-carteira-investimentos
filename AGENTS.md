@@ -6,7 +6,7 @@ Este arquivo orienta agentes de código (Claude Code, Codex, Cursor e similares)
 
 Orquestrador de carteira do ecossistema B3. Ele recebe as posições de uma carteira de 10 a 15 ações, pede a análise de cada ação ao pipeline de inteligência financeira por A2A, através do gateway LiteLLM, e escreve um relatório rotulado `[Diagnóstico da Carteira]`. O perfil do investidor, a conversa em andamento e o histórico de diagnósticos ficam em três camadas de memória no Postgres do gateway.
 
-Estado atual: setup e fases 1 a 4 feitos, e as duas entregas da memória (fase 5). O pacote `src/fluxo_carteira` lê a carteira, fala com o gateway por LLM, MCP e A2A, roda o grafo LangGraph (`grafo.py`), calcula a concentração e o risco da carteira sobre um ano de fechamentos, contra o IBOV e o CDI (`metricas.py`), e monta o relatório em código, sem LLM (`relatorio.py`). `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` faz o diagnóstico inteiro, com 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`), e rodou dentro do container em 2026-12-09. Não há `Makefile`. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
+Estado atual: setup e fases 1 a 4 feitos, e as duas entregas da memória (fase 5). Depois delas vieram o detector ampliado (`docs/specs/2026-12-10-detector-ampliado.md`), o painel em Streamlit (`docs/specs/2026-12-10-painel-da-carteira.md`) e o juiz de recomendação do gateway, pedido no corpo de cada chamada de modelo (`docs/specs/2026-12-10-guardrail-no-gateway.md`). O pacote `src/fluxo_carteira` lê a carteira, fala com o gateway por LLM, MCP e A2A, roda o grafo LangGraph (`grafo.py`), calcula a concentração e o risco da carteira sobre um ano de fechamentos, contra o IBOV e o CDI (`metricas.py`), e monta o relatório em código, sem LLM (`relatorio.py`). `python -m fluxo_carteira diagnosticar carteiras/exemplo.yaml` faz o diagnóstico inteiro, com 4 análises por vez e 180 segundos por ativo (`docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`), e rodou dentro do container em 2026-12-09. Não há `Makefile`. O harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) está descrito em `docs/specs/2026-12-07-harness-de-desenvolvimento.md`.
 
 O desenvolvimento é guiado por especificação. A spec fica em `docs/specs/`, o plano em `docs/planos/` (o das fases é `docs/planos/2026-11-16-fases-da-carteira.md`) e cada decisão em `docs/decisoes/`. Spec e plano levam no cabeçalho o status (rascunho, aprovada, implementada ou substituída), a data e a spec de origem, e plano só começa com a spec aprovada. Escreva esses documentos nessas pastas, em português, e não em pasta de plugin ou de ferramenta. As regras de carteira decididas são o peso de cada posição e de cada setor, comparados com os limites que o investidor declarou no perfil, e as métricas da fase 4 (`docs/specs/2026-12-09-metricas-da-carteira.md`): concentração, risco, correlação, contribuição ao risco e comparação com o IBOV e o CDI. A distância até uma alocação-alvo ainda não foi decidida, então não a implemente por conta própria, nem outra métrica fora dessa spec.
 
@@ -18,7 +18,7 @@ Este repositório não importa código de nenhum outro. Ele conversa com os vizi
 | :--- | :--- | :--- | :--- |
 | Gateway LiteLLM (`litellm`) | `http://litellm:4000` | `http://localhost:4000` | chat e embeddings pelos aliases `gemini-flash`, `gemini-pro`, `claude-sonnet` e `embedding` |
 | Pipeline B3 por A2A, pelo gateway (agente `pipeline-b3-mcp`) | `http://litellm:4000/a2a/pipeline-b3-mcp` | `http://localhost:4000/a2a/pipeline-b3-mcp` | análise de uma ação, com relatório em markdown e em JSON |
-| MCP B3 (`mcp-server-b3-finance`), pelo gateway | `http://litellm:4000/mcp/`, tools `b3_finance-*` | `http://localhost:4000/mcp/` | cotação, setor e um ano de fechamentos das posições, do IBOV e do CDI diário, com a chave virtual liberando só `get_stock_quote`, `get_company_profile`, `get_historical_prices` e `get_cdi_history` |
+| MCP B3 (`mcp-server-b3-finance`), pelo gateway | `http://litellm:4000/mcp/`, tools `b3_finance-*` | `http://localhost:4000/mcp/` | cotação, setor e um ano de fechamentos das posições, do IBOV e do CDI diário, e os múltiplos que as teses acompanham, com a chave virtual liberando só `get_stock_quote`, `get_company_profile`, `get_historical_prices`, `get_cdi_history` e `get_fundamental_data` |
 | Postgres com pgvector (compose do `litellm`) | `postgres-agentes:5432`, banco `agentes` | sem porta publicada | memória da carteira no schema `carteira`, com o papel `carteira_memoria` e a URL em `CARTEIRA_MEMORIA_URL`; o banco `litellm` fica fechado para esse papel |
 
 O que vale saber de cada contrato antes de escrever um cliente:
@@ -40,7 +40,7 @@ O que vale saber de cada contrato antes de escrever um cliente:
 - Um ativo que falha não derruba a carteira. Timeout ou erro numa das análises vira aviso no relatório, com o ticker e a causa.
 - Cada camada tem um dono de retry. Os clientes daqui usam `max_retries=0`, o gateway repete 429 e 5xx, e o grafo só decide retry de negócio.
 - LLM, A2A e MCP saem pelo gateway, com alias de modelo e chave virtual. A master key nunca entra no `.env` daqui. O gateway é o único caminho: não há flag de bypass, e nenhum cliente daqui chama o provedor, o pipeline ou o MCP direto. Se o gateway cair, a carteira para.
-- Tool que o LLM da carteira precise chamar não mora aqui. O Igor prefere acrescentá-la ao MCP B3 e manter um servidor MCP só, com a decisão final na fase 5 (ver o plano). Este repositório não registra tool local, e cálculo determinístico do grafo (peso, concentração) roda como função, sem virar tool.
+- Tool que o LLM da carteira precise chamar não mora aqui. O Igor prefere acrescentá-la ao MCP B3 e manter um servidor MCP só. A memória não tem tools: o código lê e grava o store direto (`docs/decisoes/2026-12-11-sem-tools-de-memoria-no-mcp.md`). Este repositório não registra tool local, e cálculo determinístico do grafo (peso, concentração) roda como função, sem virar tool.
 - Toda chamada A2A propaga o trace do LangSmith.
 - Texto que veio de fora (o relatório do pipeline traz trecho de notícia e de página web) entra em prompt dentro de `<conteudo_externo fonte="..." ticker="...">` e nunca é gravado na memória de longo prazo. A memória guarda o que o investidor declarou e os números que o código calculou.
 - A memória usa o checkpointer e o store do LangGraph, com o LangMem na camada longa (`docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`). A camada factual só é gravada pelo código, com origem `investidor` ou `codigo`. A memória do produto segue `docs/specs/2026-12-10-memoria-da-carteira.md`: a entrega 1 (perfil, último diagnóstico e teses no store, em `memoria.py`) e a entrega 2 (o comando `conversar`, com o checkpointer e o LangMem, em `conversa.py`) estão feitas. O que já vale: três camadas (curta, factual e longa), a longa separada da `cvm_docs` do RAG, nada no `/memory` do proxy, e nenhum Postgres próprio neste repositório. Se a memória precisar de banco, é o do gateway.
@@ -52,7 +52,7 @@ O que vale saber de cada contrato antes de escrever um cliente:
 ```bash
 uv sync                          # instala as dependências, com o grupo dev (pytest, ruff)
 uv run pytest -q                 # testes, sem rede externa
-uv run ruff check src tests      # lint
+uv run ruff check src tests scripts dashboard   # lint
 uv run python -m fluxo_carteira  # confere se o gateway responde em LITELLM_BASE_URL (sai com 1 se não)
 uv run python scripts/gerar_harness.py    # regenera .claude/skills e .claude/agents a partir de .agents/
 git config core.hooksPath .githooks       # ativa os hooks do repositório, uma vez por clone
@@ -78,17 +78,17 @@ pipeline-analise-carteira-investimentos/
 ├── AGENTS.md                # este arquivo, lido por Claude Code (via CLAUDE.md) e Antigravity
 ├── CLAUDE.md                # importa o AGENTS.md
 ├── README.md                # o intuito do projeto, como rodar e a nota de git no Windows
-├── pyproject.toml           # metadados e grupo dev (dependências de execução entram por fase)
+├── pyproject.toml           # metadados, dependências de execução e grupo dev
 ├── uv.lock
 ├── .python-version          # 3.12
 ├── .gitignore
 ├── .dockerignore            # lista de permissão: pyproject, uv.lock e src/
-├── .env.example             # LITELLM_BASE_URL e LITELLM_API_KEY
+├── .env.example             # LITELLM_BASE_URL, LITELLM_API_KEY, LangSmith (opcional) e CARTEIRA_MEMORIA_URL
 ├── Dockerfile               # builder com uv e runtime enxuto, usuário app
-├── docker-compose.yml       # serviço carteira na agentes-net, apelido carteira-b3
+├── docker-compose.yml       # serviços carteira e painel na agentes-net; a carteira com o apelido carteira-b3, o painel em 127.0.0.1:8502
 ├── src/fluxo_carteira/      # o pacote (layout src, como no MCP)
 │   ├── __main__.py          # conferência do gateway e despacho da CLI
-│   ├── cli.py               # comandos analisar e diagnosticar
+│   ├── cli.py               # comandos analisar, diagnosticar e conversar
 │   ├── modelos.py           # posição, perfil do investidor e carteira
 │   ├── leitor.py            # lê carteiras/*.yaml e recusa o que não respeita o formato
 │   ├── llm.py, mcp_b3.py, a2a_b3.py, rastreio.py   # clientes do gateway e rastreio da sessão
@@ -128,7 +128,7 @@ pipeline-analise-carteira-investimentos/
 Estas regras valem para qualquer ferramenta. Parte delas também está na configuração pessoal do Claude Code, que o Antigravity não lê.
 
 - Quando o Igor pedir um plano, entregue o plano e pare. Código só depois do aval.
-- Trabalhe em fatias pequenas. Ao fim de cada uma, rode `uv run pytest -q` e `uv run ruff check src tests scripts` e relate o resultado como ele foi.
+- Trabalhe em fatias pequenas. Ao fim de cada uma, rode `uv run pytest -q` e `uv run ruff check src tests scripts dashboard` e relate o resultado como ele foi.
 - Antes de apagar ou sobrescrever algo dele, olhe o que existe e avise. Repositório de outro projeto com trabalho não commitado não se altera sem ele pedir.
 - Ambiguidade: se a escolha é reversível e barata, assuma, escreva a suposição na spec ou na decisão e siga. Se for irreversível ou sair do repositório (apagar, commitar, dar push, mexer em outro projeto, gastar com API), pergunte antes.
 - Depuração: diagnostique a causa raiz em uma ou duas frases e só depois proponha o menor conserto, sem refatorar o que não é o problema.
