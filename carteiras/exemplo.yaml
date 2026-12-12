@@ -1,9 +1,20 @@
 # Carteira fictícia, usada como fixture. As 12 ações foram escolhidas por atividade e liquidez,
-# e as quantidades e os preços médios são inventados. Não é carteira real nem sugestão.
+# e as quantidades, os preços médios, a restrição e as teses são inventados. Não é carteira real nem sugestão.
 investidor_id: exemplo
 perfil:
   limite_ativo_pct: 15.0
   limite_setor_pct: 30.0
+  horizonte_anos: 10
+  restricoes:
+    - nome: sem estatais
+      tickers: [BBAS3, PETR4, CMIG4]
+  acompanhamento: [PRIO3]
+  teses:
+    - ticker: EGIE3
+      texto: Comprei pelos dividendos.
+      indicador: dividend_yield
+    - ticker: WEGE3
+      texto: Exportação e motores elétricos.
 posicoes:
   - {ticker: ITUB4, quantidade: 300, preco_medio: 32.50}
   - {ticker: VALE3, quantidade: 150, preco_medio: 61.00}
