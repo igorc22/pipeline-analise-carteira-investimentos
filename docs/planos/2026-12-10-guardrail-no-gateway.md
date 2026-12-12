@@ -1,6 +1,6 @@
 # Plano: guardrail de recomendação no gateway
 
-Status: aprovada (aval do Igor em 2026-12-10)
+Status: implementada (2026-12-10)
 Data: 2026-12-10
 Spec de origem: `docs/specs/2026-12-10-guardrail-no-gateway.md`
 
@@ -69,6 +69,15 @@ Em 2026-12-10, no ramo `feat/bootstrap-do-gateway` do `litellm`:
 - G5 feita: o servidor e os agentes em `servidores.yaml`, o time e as chaves no script `bootstrap/bootstrap.py`, descritos em `bootstrap/gateway.yaml`. No gateway em uso, o script em modo de simulação disse "igual" para os três itens, e a conferência achou o servidor e os dois agentes.
 - G6 feita: num gateway isolado (`bootstrap/teste/rodar.sh`), a primeira execução falhou porque o time também precisa liberar o servidor MCP, uma permissão marcada pela interface que o inventário não tinha. Com ela, o bootstrap criou o time e as chaves, a segunda execução não mudou nada e o servidor e os agentes vieram do arquivo. O gateway de teste foi derrubado com o volume.
 - Falta: a G1 (o juiz, pelo Igor), a G2 e a G3; passar o gateway em uso para o arquivo, com o aval do Igor (o cadastro da interface sai do banco, e o bootstrap repõe a permissão das chaves com o id novo dos agentes); e o README do `pipeline-inteligencia-financeira-b3-mcp`, que ainda ensina o cadastro à mão, com autorização do Igor para mexer nele.
+
+## Resultado do guardrail (G1 a G3)
+
+A pedido do Igor, o guardrail foi montado direto em arquivo, sem passar pela interface (`guardrails.yaml` do `litellm`, no `config.yaml` pelo `include`, montado no compose de uso e no de teste).
+
+- A ligação à chave `carteira_b3` deu 403: guardrail por chave é do LiteLLM Enterprise. A carteira passou a pedir o juiz no corpo de cada chamada (`criar_llm`), caminho que o gateway aceita sem licença. Decisão em `docs/decisoes/2026-12-10-juiz-de-recomendacao-no-gateway.md`.
+- O veredito fica nos logs de gasto da chamada, em `guardrail_information` (nome, modo, `guardrail_intervened` ou `success`, nota e motivo de cada critério).
+- Primeira medição, 20 textos ecoados pelo modelo com a chave da carteira: o juiz marcou as 5 recomendações explícitas e 2 dos 5 juízos implícitos, e nenhum dos 10 neutros. O detector em código marcou as 5 explícitas. O critério passou a proibir aconselhar postura e avaliar a tese.
+- Segunda medição, com o critério novo: o juiz marcou as 5 explícitas e os 5 implícitos, e nenhum dos 10 neutros. O juiz levou de 0,7 a 1,2 s por texto, depois da resposta. As chamadas principais custaram US$ 0,0015 na primeira medição e zero na segunda, vindas do cache. A chamada do próprio juiz não aparece nos logs de gasto do gateway.
 
 ## Depois da medição
 
