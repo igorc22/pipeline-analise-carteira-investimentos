@@ -6,7 +6,9 @@ monkeypatch nos módulos de origem, antes do `at.run()`.
 
 import contextlib
 import io
+import json
 import re
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -213,6 +215,59 @@ def test_ca3_aba_de_diagnostico_mostra_o_ultimo_registro_sem_rodar(ambiente):
     assert ambiente.chamadas == []
 
 
+def _gravar_registro_com_metricas(store) -> None:
+    gravar_diagnostico(
+        store,
+        "exemplo",
+        RegistroDiagnostico(
+            data="2026-12-09",
+            sessao="s1",
+            pesos_ativos={"VALE3": 12.3, "ITUB4": 8.0},
+            pesos_setores={"Mineração": 12.3, "Bancos": 8.0},
+            metricas={"retorno_ibov_pct": 4.1, "beta": 0.83, "herfindahl": 0.12, "metrica_nova": 1.5},
+        ),
+    )
+
+
+def test_metricas_saem_agrupadas_e_a_desconhecida_cai_em_outras(ambiente):
+    _gravar_registro_com_metricas(ambiente.store)
+
+    at = _abrir()
+
+    titulos = [str(m.value) for m in at.markdown if str(m.value).startswith("**")]
+    assert titulos[-4:] == ["**Concentração**", "**Risco**", "**Retorno**", "**Outras**"]
+    cartoes = {m.label: m.value for m in at.metric}
+    assert cartoes["Beta contra o IBOV"] == "0,83"
+
+
+def test_pesos_trocam_de_barras_para_rosca(ambiente):
+    _gravar_registro_com_metricas(ambiente.store)
+    at = _abrir()
+
+    def marcas() -> set[str]:
+        specs = [json.loads(g.proto.spec) for g in at.get("vega_lite_chart")]
+        camadas = [camada["mark"] for spec in specs for camada in spec.get("layer", [spec])]
+        return {m if isinstance(m, str) else m["type"] for m in camadas}
+
+    assert marcas() == {"bar", "text"}
+    at.button_group(key="forma_dos_pesos").set_value("Rosca").run()
+    assert marcas() == {"arc"}
+    # A tabela em texto continua embaixo do gráfico, qualquer que seja a forma.
+    assert "| VALE3 | 12,3% |" in _textos(at)
+
+
+def test_historico_do_mesmo_dia_sai_do_mais_recente_para_o_mais_antigo(ambiente):
+    for sessao in ("manha", "tarde"):
+        gravar_diagnostico(ambiente.store, "exemplo", RegistroDiagnostico(data="2026-12-10", sessao=sessao))
+        # No Windows, duas gravações seguidas no store em memória saem com o mesmo updated_at.
+        time.sleep(0.05)
+
+    at = _abrir()
+
+    texto = _textos(at)
+    assert texto.index("| tarde |") < texto.index("| manha |")
+
+
 # cobre: 2026-12-10-painel-da-carteira CA4
 def test_ca4_conversa_recalcula_sem_o_ativo_e_encerrar_grava_as_teses(ambiente, monkeypatch):
     gravar_perfil(ambiente.store, ler_carteira(EXEMPLO).perfil)
@@ -250,7 +305,16 @@ def test_ca4_conversa_recalcula_sem_o_ativo_e_encerrar_grava_as_teses(ambiente, 
 # cobre: 2026-12-10-painel-da-carteira CA5
 def test_ca5_aba_de_memoria_mostra_perfil_teses_e_historico(ambiente):
     gravar_perfil(ambiente.store, ler_carteira(EXEMPLO).perfil)
-    gravar_diagnostico(ambiente.store, "exemplo", RegistroDiagnostico(data="2026-12-09", sessao="s1"))
+    gravar_diagnostico(
+        ambiente.store,
+        "exemplo",
+        RegistroDiagnostico(
+            data="2026-12-09",
+            sessao="s1",
+            pesos_ativos={"VALE3": 12.3, "ITUB4": 8.0},
+            metricas={"volatilidade_anual_pct": 21.8},
+        ),
+    )
     gravar_diagnostico(ambiente.store, "exemplo", RegistroDiagnostico(data="2026-12-01", sessao=None))
     gravar_teses_da_conversa(
         ambiente.store, "exemplo", ["Tenho a RADL3 por renda recorrente."], "2026-12-10", "conversa-teste"
@@ -259,11 +323,15 @@ def test_ca5_aba_de_memoria_mostra_perfil_teses_e_historico(ambiente):
     at = _abrir()
 
     texto = _textos(at)
-    assert "Limite por ativo: 15,0%" in texto
+    cartoes = {m.label: m.value for m in at.metric}
+    assert cartoes["Limite por ativo"] == "15,0%"
     assert "sem estatais" in texto
     assert "Comprei pelos dividendos." in texto
     assert "Tenho a RADL3 por renda recorrente." in texto
     assert "09/12/2026" in texto and "01/12/2026" in texto
+    # Cada linha do histórico traz a sessão e os números, para diagnósticos do mesmo dia se distinguirem.
+    assert "| s1 |" in texto and "sem sessão" in texto
+    assert "21,8%" in texto and "VALE3 (12,3%)" in texto
 
 
 def test_sem_memoria_as_abas_avisam_e_o_diagnostico_roda_com_o_aviso(ambiente, monkeypatch):

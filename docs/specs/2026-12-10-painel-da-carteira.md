@@ -42,3 +42,9 @@ Uma tela simples, no molde do painel do `pipeline-inteligencia-financeira-b3` (S
 Decidido pelo Igor em 2026-12-10: Streamlit no molde do projeto irmão, simples e funcional, com o YAML como fonte por ora e a entrada da carteira pela tela depois.
 
 Proposto pelo agente: a porta `127.0.0.1:8502` (a `8501` é a do painel do pipeline); o relatório completo só na sessão da tela; uma thread de conversa por sessão da tela.
+
+Revisão do layout, escolhida pelo Igor na tela em 2026-12-11, sem mudar as regras nem os critérios acima:
+
+- Último diagnóstico: cinco cartões com contorno (volatilidade anual, VaR 95% de um dia, beta contra o IBOV, cinco maiores posições e posições efetivas), o peso por ativo e por setor lado a lado em barras ou em rosca, num controle que vale para os dois, e as métricas em três grupos (concentração, risco e retorno). Métrica que não estiver em nenhum grupo cai em "Outras", para não sumir da tela.
+- Os dois gráficos ficam em caixas de 420 px de altura, que rolam quando o número de posições passa do que cabe. A barra tem 28 px em qualquer carteira, e a mesma altura nas duas caixas deixa os expansores "Ver em tabela" alinhados. O rótulo dos percentuais sai com vírgula decimal, escrito pelo código.
+- Memória: os limites e o horizonte em cartões, as teses do YAML (com o indicador) ao lado das ditas na conversa, e o histórico como tabela, do mais recente para o mais antigo, com a data, a hora da gravação no fuso de Brasília, a sessão e os números de risco de cada diagnóstico. Com mais de 10 linhas, a tabela rola numa caixa.
