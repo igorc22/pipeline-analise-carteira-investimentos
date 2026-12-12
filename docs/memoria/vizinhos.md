@@ -19,6 +19,7 @@ Repositórios no GitHub (conferidos em 2026-12-08 com `gh repo list igorc22`): `
 - A chave do LangSmith do gateway é de organização (`lsv2_sk`) e só grava com o id do workspace, que o LiteLLM lê de `LANGSMITH_TENANT_ID` e manda como `x-tenant-id`. Sem ele, a API responde 403 mesmo com a chave válida. Conferido em 2026-12-09, LiteLLM 1.109.1 no container `litellm-litellm-1`, em `integrations/langsmith.py`, e com uma chamada que chegou ao projeto `litellm-gateway`.
 - Liberar uma tool MCP para uma chave exige dois passos: a tool na `mcp_tool_permissions` da chave e na lista `allowed_tools` do cadastro do servidor. O `b3_finance` está no banco do gateway, e não no `config.yaml`. Sem o segundo passo, a chamada volta com "not allowed for server b3_finance". Conferido em 2026-12-10, em `/key/info` e `/v1/mcp/server/{id}`, LiteLLM 1.109.1.
 - O Postgres está na `agentes-net` com o apelido `postgres-agentes`. O papel `carteira_memoria` só conecta no banco `agentes`, com `search_path` em `carteira, public`, e tem a conexão ao banco `litellm` recusada. Papel e schema novos entram por `postgres/migracoes/`, rodado à mão. Conferido em 2026-12-10, `litellm` no merge `2f82811`, com `psql` de dentro da rede.
+- A chamada do próprio juiz de um `llm_as_a_judge` não aparece nos logs de gasto do gateway, nem na sessão nem fora dela, e só entra na conta do provedor. Conferido em 2026-12-10, LiteLLM 1.109.1, com o `/spend/logs/v2` na janela da medição.
 
 ## pipeline-inteligencia-financeira-b3-mcp
 
