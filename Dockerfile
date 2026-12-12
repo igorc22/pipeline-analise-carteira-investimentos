@@ -38,8 +38,9 @@ ENV PATH="/app/.venv/bin:$PATH" \
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 COPY --chown=app:app src ./src
+COPY --chown=app:app dashboard ./dashboard
 
 USER app
 
-# Enquanto o grafo não existe, o container só confere se alcança o gateway
+# Sem argumento, o container confere se alcança o gateway. O painel troca o comando no compose.
 CMD ["python", "-m", "fluxo_carteira"]
