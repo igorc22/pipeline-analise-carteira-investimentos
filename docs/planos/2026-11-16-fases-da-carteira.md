@@ -1,6 +1,6 @@
 # Plano: fases da carteira
 
-Status: em andamento (aval do Igor em 2026-12-08; fases 1 e 2 feitas em 2026-12-08 e fase 3 em 2026-12-09)
+Status: em andamento (aval do Igor em 2026-12-08; fases 1 e 2 feitas em 2026-12-08, fase 3 em 2026-12-09, fases 4 e 5 e o painel da fase 6 em 2026-12-10)
 Data: 2026-11-16 (revisto em 2026-11-19 e 2026-12-07)
 Spec de origem: `docs/specs/2026-11-16-carteira-diagnostico.md`
 
@@ -8,13 +8,13 @@ Este plano é o mapa das fases. Cada fase ganha o próprio plano detalhado, com 
 
 ## O que já existe
 
-- O gateway responde em `http://localhost:4000` e, dentro da `agentes-net`, em `http://litellm:4000`. Ele tem os aliases `gemini-flash`, `gemini-pro`, `claude-sonnet` e `embedding`, o agente `pipeline-b3-mcp` e o servidor MCP B3 cadastrados. A chave virtual da carteira (`carteira_b3`) existe desde 2026-12-08, com os quatro aliases, o agente `pipeline-b3-mcp` e as tools `get_stock_quote`, `get_historical_prices` e `get_company_profile`.
+- O gateway responde em `http://localhost:4000` e, dentro da `agentes-net`, em `http://litellm:4000`. Ele tem os aliases `gemini-flash`, `gemini-pro`, `claude-sonnet` e `embedding`, o agente `pipeline-b3-mcp` e o servidor MCP B3 cadastrados. A chave virtual da carteira (`carteira_b3`) existe desde 2026-12-08, com os quatro aliases, o agente `pipeline-b3-mcp` e as tools `get_stock_quote`, `get_historical_prices` e `get_company_profile`. Desde 2026-12-10 a chave tem também `get_cdi_history` e `get_fundamental_data`.
 - O `pipeline-b3-mcp` expõe a skill `analisar_acao`: um ticker por mensagem, artefato `relatorio` com markdown e JSON. Em 19/11, uma análise da VALE3 pelo A2A levou 22 s e fez 9 chamadas de LLM, 14 de tool e 13 `list_tools`.
 - Pelo A2A, a sessão de custo do pipeline é o `x-litellm-trace-id` que o gateway manda, então a chamada A2A e todas as chamadas internas da análise caem no mesmo grupo de custo. Cada chamada leva também `x-litellm-tags` (o agente) e `x-litellm-spend-logs-metadata` (`ticker`, `loop`, `tentativa`). O padrão está em `fluxo_financeiro/shared/rastreio.py`, `shared/llm.py` e `shared/custo.py` daquele repositório.
 - O JSON do relatório (`RelatorioFinal`) tem `resumo`, `indicadores` (lista de textos no formato `Nome: valor`), `contexto`, `riscos`, `limitacoes` e `diagnostico`. Não traz preço, setor nem métrica de risco como campo estruturado.
-- O MCP B3 tem 11 tools na `main`, entre elas `get_stock_quote`, `get_historical_prices` e `get_company_profile` (`setor`, `subsetor`, pares e sugestão de ticker). Os campos vêm da Brapi, e o que cada ticker devolve ainda não foi conferido para os 12 da carteira de exemplo (ver a fase 2).
+- O MCP B3 tem 11 tools na `main`, entre elas `get_stock_quote`, `get_historical_prices` e `get_company_profile` (`setor`, `subsetor`, pares e sugestão de ticker). Os campos vêm da Brapi, e o que cada ticker devolve ainda não foi conferido para os 12 da carteira de exemplo (ver a fase 2). Desde 2026-12-10 são 12, com `get_cdi_history`.
 - O cliente MCP do `pipeline-b3-mcp` abre uma sessão por chamada de tool, e o `call_tool` do SDK faz um `list_tools` por sessão. Isso explica a quantidade de `list_tools` de cada análise, e o gateway não é a causa.
-- O Postgres do gateway já nasce com o banco `agentes` e a extensão `vector`. Ele fica só na rede privada daquele compose, sem porta publicada.
+- O Postgres do gateway já nasce com o banco `agentes` e a extensão `vector`. Ele fica só na rede privada daquele compose, sem porta publicada. Desde 2026-12-10 ele também está na `agentes-net`, com o apelido `postgres-agentes`.
 - Neste repositório: `pyproject.toml` com o grupo dev, o pacote `fluxo_carteira`, um `Dockerfile`, um `docker-compose.yml` na `agentes-net` com o apelido `carteira-b3` e um `.env.example`. O container hoje roda `python -m fluxo_carteira`, que só confere se o gateway responde em `/health/liveliness`. Havia o setup sem commit quando este plano foi escrito; hoje a `main` tem o histórico das fases.
 
 ## Por onde cada coisa passa
@@ -24,7 +24,7 @@ Este plano é o mapa das fases. Cada fase ganha o próprio plano detalhado, com 
 | Texto de LLM | gateway, `/v1/chat/completions`, alias `gemini-flash`, `gemini-pro` ou `claude-sonnet` | alias existe, chave virtual criada |
 | Embeddings da memória longa | gateway, alias `embedding` | alias existe |
 | Análise de uma ação | gateway, A2A em `/a2a/pipeline-b3-mcp` | agente cadastrado e validado, chave virtual criada |
-| Cotação, histórico e setor das posições | gateway, MCP em `/mcp/`, tools `b3_finance-*` | servidor cadastrado com as 11 tools, a chave enxerga 3 |
+| Cotação, histórico e setor das posições | gateway, MCP em `/mcp/`, tools `b3_finance-*` | servidor cadastrado com as 11 tools, a chave enxerga 3 (o servidor tem 12 e a chave enxerga 5 desde 2026-12-10) |
 | Tools da própria carteira | o mesmo MCP B3, pelo gateway | não existem, ver a seção abaixo |
 
 ## Fases
@@ -191,7 +191,7 @@ Painel feito em 2026-12-10 (`docs/planos/2026-12-10-painel-da-carteira.md`): Str
 
 ## Tools da carteira no MCP B3
 
-As fases 1 a 4 não precisam de tool própria. Peso, concentração e o resto da análise são cálculo determinístico no grafo, e uma tool só se justifica quando o modelo decide chamá-la. Nessas fases a carteira só lê o MCP B3 pelo gateway: `get_stock_quote`, `get_historical_prices`, `get_company_profile` e, desde a fase 4, `get_cdi_history`.
+As fases 1 a 4 não precisam de tool própria. Peso, concentração e o resto da análise são cálculo determinístico no grafo, e uma tool só se justifica quando o modelo decide chamá-la. Nessas fases a carteira só lê o MCP B3 pelo gateway: `get_stock_quote`, `get_historical_prices`, `get_company_profile` e, desde a fase 4, `get_cdi_history`. Desde a memória, `get_fundamental_data` traz os indicadores das teses.
 
 A primeira necessidade de tool própria aparece quando a carteira ficar conversacional, na fase 5. Candidatas:
 
@@ -209,6 +209,6 @@ Se um dos dois pesar demais, a saída é um segundo servidor só para o que tem 
 
 ## Em aberto
 
-1. Memória e checkpointer: o estudo de frameworks (`docs/planos/2026-12-08-estudo-de-memoria.md`). Bloqueia a fase 5 e as eventuais mudanças no repositório do gateway. Até lá o grafo roda sem checkpointer persistente, o que não atrapalha as fases 1 a 4.
-2. Onde moram as tools de memória: no MCP B3 ou num segundo servidor (seção acima), depois de conferir a permissão por tool no gateway e de saber qual framework de memória foi escolhido, porque alguns trazem as próprias tools.
-3. O valor de N da janela deslizante: 4, decidido em 2026-12-09 com a primeira execução real, a confirmar numa execução com o cache frio. A origem das posições (YAML à mão), os vários investidores sem login, o modelo `gemini-flash` com fallback no gateway, o timeout por ativo e o campo do setor já estão decididos.
+1. Memória e checkpointer: o estudo de frameworks (`docs/planos/2026-12-08-estudo-de-memoria.md`). Bloqueia a fase 5 e as eventuais mudanças no repositório do gateway. Até lá o grafo roda sem checkpointer persistente, o que não atrapalha as fases 1 a 4. Resolvido em 2026-12-10: `docs/decisoes/2026-12-10-memoria-langgraph-e-langmem.md`.
+2. Onde moram as tools de memória: no MCP B3 ou num segundo servidor (seção acima), depois de conferir a permissão por tool no gateway e de saber qual framework de memória foi escolhido, porque alguns trazem as próprias tools. Resolvido em 2026-12-11: `docs/decisoes/2026-12-11-sem-tools-de-memoria-no-mcp.md`.
+3. O valor de N da janela deslizante: 4, decidido em 2026-12-09 com a primeira execução real, a confirmar numa execução com o cache frio. A origem das posições (YAML à mão), os vários investidores sem login, o modelo `gemini-flash` com fallback no gateway, o timeout por ativo e o campo do setor já estão decididos. Confirmado com o cache frio em 2026-12-09: `docs/decisoes/2026-12-09-janela-4-e-timeout-180.md`.

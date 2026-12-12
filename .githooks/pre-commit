@@ -1,5 +1,5 @@
 #!/bin/sh
 # Só o que é rápido: lint e os testes que não são marcados como lentos.
 registrar() { uv run python scripts/barramentos.py registrar pre-commit "$1"; }
-uv run ruff check src tests scripts || { registrar ruff; exit 1; }
+uv run ruff check src tests scripts dashboard || { registrar ruff; exit 1; }
 uv run pytest -q -m "not lento" || { registrar pytest; exit 1; }
