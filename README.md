@@ -10,6 +10,10 @@ O painel roda em `127.0.0.1:8502` e lê a carteira fictícia `carteiras/exemplo.
 
 ![Aba de diagnóstico do painel com os cartões, os pesos em barras e em rosca e as métricas em grupos](docs/imagens/painel-diagnostico.gif)
 
+Depois de rodar, o relatório completo aparece abaixo, com a seção "Análise por ação": o resumo, os riscos, as limitações e o diagnóstico que o pipeline escreveu sobre cada ação, com as fontes. Se o pipeline não conseguir consolidar a análise de uma ação, o relatório diz só que ela ficou indisponível, sem a mensagem de erro dos agentes. Esse texto vem de fora e fica só na sessão da tela, sem ir para a memória.
+
+![Seção de análise por ação do relatório no painel, com o diagnóstico de uma ação e as fontes](docs/imagens/painel-relatorio.png)
+
 A aba Conversa responde "e se eu tirar a VALE3?" recalculando os pesos em código, sem pedir conta ao modelo. Na aba Memória ficam o perfil (os limites em cartões, as restrições e o acompanhamento), as teses do YAML ao lado das ditas na conversa e o histórico de diagnósticos, uma linha por execução com a hora, a sessão do gateway e os números de risco.
 
 ![Conversa sobre o último diagnóstico e aba de memória no painel](docs/imagens/painel-conversa.gif)
