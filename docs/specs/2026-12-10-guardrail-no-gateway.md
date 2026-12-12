@@ -1,0 +1,38 @@
+# Spec: guardrail de recomendação no gateway
+
+Status: rascunho
+Data: 2026-12-10
+Plano: `docs/planos/2026-12-10-guardrail-no-gateway.md`
+
+## Problema
+
+O detector em código pega construções de recomendação por padrão, mas não pega juízo dito de outro jeito. Nos relatórios reais apareceram "exigindo cautela na alocação de capital" e "exigindo monitoramento da alavancagem", e na conversa o modelo já tentou comparar ("fica mais diversificada"). Padrão não pega isso sem marcar texto legítimo.
+
+## Objetivo
+
+Uma segunda camada, não determinística, no gateway: um modelo juiz que avalia as respostas dos modelos chamados pela chave da carteira e registra o que leria como recomendação. Primeiro só registrando, para medir antes de deixar bloquear.
+
+## Fora do escopo
+
+- Trocar o detector em código. Ele continua sendo a barreira obrigatória, porque só ele vê o relatório final e omite o trecho mantendo o ticker no aviso.
+- A chave do pipeline. Lá o juiz rodaria em cada uma das cerca de 120 chamadas de um diagnóstico.
+- Bloquear resposta nesta etapa.
+
+## Regras
+
+1. O guardrail é do tipo `llm_as_a_judge` do LiteLLM, rodando sobre a resposta, no modo que só registra (`logging_only`), ligado só à chave `carteira_b3`.
+2. O juiz usa o alias `gemini-flash` do próprio gateway.
+3. A instrução do juiz marca recomendação de compra, venda ou manutenção, preço-alvo, carteira sugerida e juízo de que a carteira ou a posição fica melhor ou pior, mais ou menos arriscada ou diversificada. Descrição de números, fatos e da tese que o investidor declarou não é marcada.
+4. O Igor monta o guardrail pela interface do LiteLLM. Depois, a configuração sai do banco do gateway e vai para o `config.yaml` do `litellm`, e passa a valer dali.
+
+## Critérios de aceite
+
+1. Pendente. O guardrail aparece na listagem do gateway ligado só à chave `carteira_b3`, em modo que só registra, e uma chamada com a chave do pipeline não passa por ele.
+2. Pendente. Um conjunto de textos com resposta conhecida (as recomendações que o detector pega, o juízo implícito dos relatórios reais e textos neutros do relatório e da conversa) passa pelo juiz, e o resultado (marcou, não marcou, custo e latência a mais) fica registrado no plano, ao lado do que o detector em código achou nos mesmos textos.
+3. Pendente. A configuração está no `config.yaml` do `litellm`, e o gateway sobe com ela sem o cadastro da interface.
+
+## Decisões e suposições
+
+Decidido pelo Igor em 2026-12-10: duas camadas, a determinística em código e a não determinística no gateway; o guardrail só na chave `carteira_b3`; a montagem pela interface primeiro, para aprender, e a passagem para código depois.
+
+Proposto pelo agente: o juiz em `logging_only` antes de qualquer bloqueio, com o `gemini-flash` como modelo.
