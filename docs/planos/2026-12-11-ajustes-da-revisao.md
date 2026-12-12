@@ -1,6 +1,6 @@
 # Plano: ajustes da revisão de 2026-12-10
 
-Status: rascunho
+Status: implementada (2026-12-11, sem a etapa das imagens)
 Data: 2026-12-11
 Spec de origem: `docs/specs/2026-12-11-ajustes-da-revisao.md`
 
@@ -132,3 +132,4 @@ Ramo: `git switch -c docs/fecha-ajustes-da-revisao`.
 - F5 feita: merge `75e47c7` no pipeline original (`9b34752` com o conserto e `be06808` com o README), 433 testes passando. O teste falhou antes do conserto nos três casos da B3SA3. `CLAUDE.md` local ajustado sem commit.
 - F6 feita: merge `ea79fee` na carteira (commit `10d1cf3`), 414 testes passando e `uv run ruff check src tests scripts dashboard` limpo. Os testes de CA1 a CA5 falharam antes do texto, e o de CA8 já passava depois da F1.
 - F7 feita: memória gravada com o diff aprovado pelo Igor em 2026-12-11, depois de reler os fatos no `e0f3eeb`, no `b879b8a` e no `818b455`. O teste de CA6 falhou contra a memória antiga e passou com a nova. Fora da spec, a linha 16 de `vizinhos.md` também perdeu o "mesmo commit", e a citação do diário do `litellm` na linha 20 ganhou o prefixo `litellm/`, que o teste de caminhos exige.
+- F8 feita: os quatro rascunhos de 2026-12-10 já tinham saído do disco fora desta sessão, então os testes de CA7 e CA9 passaram na primeira execução, sem fase vermelha. A spec e este plano passaram a implementados, com a etapa das imagens pendente (CA10).

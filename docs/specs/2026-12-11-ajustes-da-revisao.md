@@ -1,6 +1,6 @@
 # Spec: ajustes da revisão de 2026-12-10 nos cinco repositórios
 
-Status: aprovada (aval do Igor em 2026-12-11, com as recomendações das seis decisões)
+Status: implementada (2026-12-11, sem a etapa das imagens; aval do Igor em 2026-12-11, com as recomendações das seis decisões)
 Data: 2026-12-11
 Plano: `docs/planos/2026-12-11-ajustes-da-revisao.md`
 
@@ -133,7 +133,7 @@ Esta é a última fatia, pela skill `curar-memoria`. Onde aparece `<HEAD do ...>
 4. O plano das fases cita `get_fundamental_data`, e os três itens de "Em aberto" apontam para a decisão que os resolveu.
 5. Existe a decisão sobre as tools de memória em `docs/decisoes/`, com status vigente.
 6. A memória tem as mudanças aprovadas: `estado.md` sem `Conferido em 2026-12-09`, `vizinhos.md` sem `mesmo commit` nem `último 8ea709c`, o verbete Perfil com `horizonte_anos`, e `uv run pytest -q tests/harness` passa.
-7. Pendente. Os quatro rascunhos de 2026-12-10 em `docs/specs/` não existem.
+7. Os quatro rascunhos de 2026-12-10 em `docs/specs/` não existem.
 8. Nenhum commit da `main` da carteira tem data de autor anterior à de um dos pais.
-9. Pendente. O plano registra, para cada vizinho, o merge da fatia, os arquivos locais ajustados sem commit e a saída do comando de conferência daquele repositório (a suíte de testes para o MCP e os dois pipelines, e `docker compose config -q` para o `litellm`).
+9. O plano registra, para cada vizinho, o merge da fatia, os arquivos locais ajustados sem commit e a saída do comando de conferência daquele repositório (a suíte de testes para o MCP e os dois pipelines, e `docker compose config -q` para o `litellm`).
 10. Pendente: etapa das imagens, depois do texto. O plano registra, para cada imagem desta spec, se foi trocada e em qual commit, ou se continua pendente, e por quê.

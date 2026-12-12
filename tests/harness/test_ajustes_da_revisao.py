@@ -83,3 +83,17 @@ def test_memoria_sem_o_que_a_revisao_achou(raiz):
     assert "último `8ea709c`" not in vizinhos
     perfil = [linha for linha in _ler(raiz, "docs/memoria/glossario.md").splitlines() if linha.startswith("- Perfil:")]
     assert perfil and "horizonte_anos" in perfil[0]
+
+
+# cobre: 2026-12-11-ajustes-da-revisao CA7
+def test_rascunhos_da_revisao_removidos(raiz):
+    specs = raiz / "docs" / "specs"
+    assert list(specs.glob("2026-12-10-achados-*.md")) == []
+    assert not (specs / "2026-12-10-revisao-memorias-e-incongruencias.md").exists()
+
+
+# cobre: 2026-12-11-ajustes-da-revisao CA9
+def test_fatias_dos_vizinhos_registradas(raiz):
+    registro = _secao(_ler(raiz, "docs/planos/2026-12-11-ajustes-da-revisao.md"), "## Registro")
+    for fatia in ("F2", "F3", "F4", "F5"):
+        assert f"{fatia} feita: merge" in registro, fatia
