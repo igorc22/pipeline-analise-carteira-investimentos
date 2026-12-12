@@ -6,11 +6,11 @@ O fluxo recebe as posições, pede a análise de cada ação ao pipeline por A2A
 
 ## Como fica na tela
 
-O painel roda em `127.0.0.1:8502` e lê a carteira fictícia `carteiras/exemplo.yaml`, com 12 ações. O GIF abaixo é um diagnóstico real, gravado em 2026-12-10: levou 3 minutos e 49 segundos, e a fila de análises aparece acelerada (cada ativo conclui por A2A, 4 ao mesmo tempo). Depois da última análise, o painel mostra o relatório e a rolagem passa pelas análises que o pipeline devolveu.
+O painel roda em `127.0.0.1:8502` e lê a carteira fictícia `carteiras/exemplo.yaml`, com 12 ações. Ao abrir, a aba Diagnóstico mostra o último diagnóstico gravado sem chamar a rede: cinco cartões no topo (volatilidade, VaR de um dia, beta contra o IBOV, peso das cinco maiores e posições efetivas), o peso por ativo e por setor em barras ou em rosca e as métricas separadas em concentração, risco e retorno. Os gráficos ficam numa caixa de altura fixa que rola quando a carteira tem mais posições do que cabem nela, e cada um tem a mesma tabela em texto logo abaixo. Rodar um diagnóstico novo pela tela leva de 3 a 4 minutos e custa cerca de US$ 0,16, com o andamento de cada análise aparecendo enquanto roda.
 
-![Diagnóstico da carteira de exemplo rodando no painel, com as análises concluindo uma a uma](docs/imagens/painel-diagnostico.gif)
+![Aba de diagnóstico do painel com os cartões, os pesos em barras e em rosca e as métricas em grupos](docs/imagens/painel-diagnostico.gif)
 
-A aba Conversa responde "e se eu tirar a VALE3?" recalculando os pesos em código, sem pedir conta ao modelo, e a aba Memória lista o perfil, as teses do YAML e a tese que o investidor disse na conversa.
+A aba Conversa responde "e se eu tirar a VALE3?" recalculando os pesos em código, sem pedir conta ao modelo. Na aba Memória ficam o perfil (os limites em cartões, as restrições e o acompanhamento), as teses do YAML ao lado das ditas na conversa e o histórico de diagnósticos, uma linha por execução com a hora, a sessão do gateway e os números de risco.
 
 ![Conversa sobre o último diagnóstico e aba de memória no painel](docs/imagens/painel-conversa.gif)
 
@@ -33,6 +33,12 @@ O harness de desenvolvimento tem o mesmo tratamento: os guias que o agente lê a
 ## Por que ele existe
 
 É um projeto de estudo. Ele serve para exercitar, num caso concreto, um gateway de LLM como único caminho de saída, agentes que conversam por A2A, ferramentas por MCP e memória em camadas. Serve também para mostrar com número se o uso de IA no desenvolvimento é eficiente: o harness de desenvolvimento (contexto, skills, agentes, hooks e memória do projeto) fica versionado aqui, e o método de medição está em `docs/registro/eficiencia.md`.
+
+## O que fica para depois
+
+Os evals da carteira ainda não existem. A ideia está no plano das fases (`docs/planos/2026-11-16-fases-da-carteira.md`, fase 6): casos gravados a partir de execuções reais e revisados à mão, cada um com a carteira de entrada, os pesos e avisos esperados e as construções proibidas, e um LLM como juiz para medir se o texto é fiel aos números que o código calculou e se escapa alguma recomendação. O eval roda à mão, fora do merge, porque gasta chamadas de modelo.
+
+A conversa hoje só recalcula a carteira sem um ou mais ativos. Qualquer outra pergunta recebe uma resposta fixa que explica isso. O próximo passo é ela dialogar sobre a carteira a partir do último diagnóstico gravado: explicar o retorno contra o IBOV e o CDI, a volatilidade, a maior queda e a concentração, sempre com o código montando os números e o modelo redigindo em cima deles. Projeção de desempenho continua de fora, pela mesma regra que mantém o projeto longe de recomendação. O cenário de cada ação que o pipeline descreve também não entra na conversa enquanto a memória não puder guardar texto vindo de fora.
 
 ## Como rodar
 
