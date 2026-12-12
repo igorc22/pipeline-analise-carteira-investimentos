@@ -87,6 +87,12 @@ def _lista(itens: list[str]) -> str:
     return ", ".join(itens) if itens else "nenhum"
 
 
+def _linha_de_limite(tipo: str, limite: float | None, acima: list[str]) -> str:
+    if limite is None:
+        return f"Limite por {tipo} não declarado."
+    return f"Acima do limite por {tipo} ({_peso(limite)}): {_lista(acima)}."
+
+
 def formatar_simulacao(sim: Simulacao) -> str:
     """Texto fixo com as duas tabelas em ordem decrescente de peso, os limites e as restrições que sobram."""
     if not sim.removidos:
@@ -105,8 +111,9 @@ def formatar_simulacao(sim: Simulacao) -> str:
                 if setores
                 else SETORES_SEM_DADO
             ),
-            f"Acima do limite por ativo: {_lista(sim.acima_limite_ativos)}.",
-            *([f"Acima do limite por setor: {_lista(sim.acima_limite_setores)}."] if setores else []),
+            # O limite vai na linha: sem ele, o modelo dizia "limite por ativo: nenhum" com 15% declarado.
+            _linha_de_limite("ativo", sim.limite_ativo_pct, sim.acima_limite_ativos),
+            *([_linha_de_limite("setor", sim.limite_setor_pct, sim.acima_limite_setores)] if setores else []),
             f"Equivalente a {_numero(sim.posicoes_efetivas, 1)} posições de mesmo peso.",
         ]
     for violacao in sim.violacoes:

@@ -25,6 +25,8 @@ class Simulacao:
     herfindahl: float | None
     posicoes_efetivas: float | None
     violacoes: list[Violacao]
+    limite_ativo_pct: float | None = None
+    limite_setor_pct: float | None = None
 
 
 def simular_sem(registro: RegistroDiagnostico, perfil: PerfilInvestidor, tickers: list[str]) -> Simulacao:
@@ -62,5 +64,7 @@ def simular_sem(registro: RegistroDiagnostico, perfil: PerfilInvestidor, tickers
         ],
         herfindahl=herfindahl,
         posicoes_efetivas=posicoes_efetivas,
+        limite_ativo_pct=limite_ativo,
+        limite_setor_pct=limite_setor,
         violacoes=restricoes_violadas([t for t in registro.pesos_ativos if t in pesos], perfil.restricoes),
     )

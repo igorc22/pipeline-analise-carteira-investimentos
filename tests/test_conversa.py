@@ -118,6 +118,7 @@ def test_formatar_simulacao_ordena_por_peso_e_mostra_limites():
         herfindahl=0.52,
         posicoes_efetivas=1.923077,
         violacoes=[Violacao("sem estatais", ["PETR4"])],
+        limite_ativo_pct=50.0,
     )
 
     texto = formatar_simulacao(sim)
@@ -125,8 +126,8 @@ def test_formatar_simulacao_ordena_por_peso_e_mostra_limites():
     assert texto.startswith("Sem VALE3, a carteira fica assim:")
     assert texto.index("| PETR4 | 60,0% |") < texto.index("| ITUB4 | 40,0% |")
     assert texto.index("| Petróleo | 60,0% |") < texto.index("| Financeiro | 40,0% |")
-    assert "Acima do limite por ativo: PETR4." in texto
-    assert "Acima do limite por setor: nenhum." in texto
+    assert "Acima do limite por ativo (50,0%): PETR4." in texto
+    assert "Limite por setor não declarado." in texto
     assert "Equivalente a 1,9 posições de mesmo peso." in texto
     assert "sem estatais: PETR4 na carteira." in texto
     assert "Fora do último diagnóstico: XPTO3." in texto
@@ -143,7 +144,7 @@ def test_pergunta_de_tirar_devolve_tabela_e_paragrafo_do_llm():
     assert resposta.startswith("Sem a VALE3, a PETR4 passa a pesar 60,0%.")
     assert "| PETR4 | 60,0% |" in resposta
     assert "| ITUB4 | 40,0% |" in resposta
-    assert "Acima do limite por ativo: PETR4." in resposta
+    assert "Acima do limite por ativo (50,0%): PETR4." in resposta
 
 
 def test_paragrafo_com_recomendacao_sai_e_fica_so_a_tabela():
