@@ -100,6 +100,12 @@ class ServidorMCPFalso:
                 "avisos": [{"fonte": "Brapi", "causa": "timeout", "retryable": True, "detalhe": "setor"}],
             }
 
+        @mcp.tool(name="b3_finance-get_fundamental_data")
+        def fundamental(ticker: str) -> dict:
+            if ticker == "SEMH3":
+                raise ValueError("Ticker SEMH3 não encontrado. Tentar de novo não adianta.")
+            return {"dividend_yield_pct": 6.5, "preco_sobre_lucro": 12.0, "roe_pct": 15.0}
+
         @mcp.tool(name="b3_finance-ticker_inexistente")
         def inexistente(ticker: str) -> dict:
             raise ValueError(f"Ticker {ticker} não encontrado. Tentar de novo não adianta.")
