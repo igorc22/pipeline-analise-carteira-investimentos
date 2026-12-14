@@ -73,7 +73,8 @@ Este repositório não importa código dos outros. Ele depende deles em execuç�
 
 - [`litellm-gateway-b3`](https://github.com/igorc22/litellm-gateway-b3): o gateway LiteLLM, com chaves virtuais, cotas, fallback, cache e traces no LangSmith. Por ele passam o LLM, o A2A e o MCP.
 - [`mcp-server-b3-finance`](https://github.com/igorc22/mcp-server-b3-finance): o servidor MCP com cotação, histórico de preços (com o IBOV), perfil da empresa (incluindo o setor), o CDI diário (`get_cdi_history`) e os múltiplos que as teses acompanham (`get_fundamental_data`).
-- [`pipeline-inteligencia-financeira-b3`](https://github.com/igorc22/pipeline-inteligencia-financeira-b3): o pipeline multi-agente que analisa uma ação. A carteira chama a variante `pipeline-inteligencia-financeira-b3-mcp`, que lê modelo e dados só pelo gateway e ainda não tem repositório publicado.
+- [`pipeline-inteligencia-financeira-b3`](https://github.com/igorc22/pipeline-inteligencia-financeira-b3): o pipeline multi-agente que analisa uma ação.
+- [`pipeline-inteligencia-financeira-b3-mcp`](https://github.com/igorc22/pipeline-inteligencia-financeira-b3-mcp): a variante que a carteira chama por A2A, com o mesmo grafo lendo o modelo e os dados só pelo gateway.
 
 ## Git no Windows
 
